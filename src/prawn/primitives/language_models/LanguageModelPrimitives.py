@@ -1,0 +1,77 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+
+from typing import Protocol, NamedTuple, Type, Any
+from enum import Enum, auto
+
+from prawn.util import TaggedEnum
+
+
+class LanguageModelType(Enum):
+    GPT_5_4 = auto()
+    GPT_5_4_MINI = auto()
+
+    # for testing
+    CLI = auto()
+
+
+class LanguageModel(Protocol):
+    class Tool(NamedTuple):
+        class Argument(NamedTuple):
+            name: str
+            description: str
+            data_type: Type[Any]
+            is_required: bool
+
+        name: str
+        description: str
+        arguments: list[Argument]
+
+    class ContextItem(Protocol):
+        class Role(Enum):
+            TOOL = auto()
+            SYSTEM = auto()
+            USER = auto()
+            ASSISTANT = auto()
+
+        class Content(TaggedEnum):
+            TEXT = str
+            IMAGE_URL = str
+            STRUCTURE = dict[str, Any]
+            TOOL_CALL = tuple[str, str, dict[str, Any]]  # (id, fn_name, args)
+            TOOL_RESULT = tuple[str, Any]                # (id, result)
+            METADATA = None
+
+        @property
+        def role(self) -> Role: ...
+
+        @property
+        def content(self) -> Content: ...
+
+    Context = list[ContextItem]
+
+    class ResponseToken(Protocol):
+        pass
+
+    def make_context_item(
+        self, role: ContextItem.Role, content: ContextItem.Content
+    ) -> ContextItem: ...
+
+    # Returns (new_items, token). The caller is responsible for appending
+    # new_items to the existing context to maintain conversation history.
+    async def invoke(
+        self,
+        context: Context,
+        last_response_token: ResponseToken | None = None,
+        tools: list[Tool] | None = None,
+        output_schema: dict[str, Any] | None = None,
+        temperature: float = 0.1,
+        top_p: float = 1.0,
+        max_tokens: int | None = None,
+    ) -> tuple[Context, ResponseToken | None]: ...
+
+
+class LanguageModelPrimitives(Protocol):
+    def make_language_model(
+        self, model_type: LanguageModelType
+    ) -> LanguageModel: ...
