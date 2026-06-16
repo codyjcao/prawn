@@ -1,0 +1,28 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+
+from typing import Protocol, AsyncIterator
+from datetime import datetime
+
+
+class EventPrimitive[DataType](Protocol):
+    @property
+    def kind(self) -> str: ...
+
+    @property
+    def timestamp(self) -> datetime: ...
+
+    @property
+    def data(self) -> DataType: ...
+
+    @property
+    def id(self) -> str: ...
+
+
+class EventSourcePrimitive(Protocol):
+    @property
+    def name(self) -> str: ...
+
+    def events(self) -> AsyncIterator[EventPrimitive]: ...
+
+    async def send_event(self, event: EventPrimitive) -> None: ...

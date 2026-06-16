@@ -2,3 +2,8 @@
 .env
 __pycache__/
 .pytest_cache/
+.pylintrc
+
+.claude/
+
+*.egg-info/
