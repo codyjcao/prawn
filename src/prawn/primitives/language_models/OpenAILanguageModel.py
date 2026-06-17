@@ -3,7 +3,7 @@
 
 from typing import Any, Literal, Annotated, cast
 from dataclasses import dataclass
-from enum import Enum, auto
+from enum import Enum
 import json
 
 from pydantic import (
@@ -19,7 +19,6 @@ from openai.types.responses import (
     ResponseOutputMessage,
     Response,
 )
-from openai.types.chat import ChatCompletionMessageFunctionToolCall
 
 from prawn.util import TaggedEnum
 
@@ -27,12 +26,12 @@ from .LanguageModelPrimitives import LanguageModelType, LanguageModel
 
 """
 NOTE:
-The official OpenAI Python SDK and REST API documentation can be 
-ambiguous regarding the exact structure and nullability of nested 
+The official OpenAI Python SDK and REST API documentation can be
+ambiguous regarding the exact structure and nullability of nested
 response objects (particularly in tool-calling and structure output).
 
-To ensure strict type safety, runtime validation, and IDE autocompletion 
-across the codebase, we've formalized these structures into 
+To ensure strict type safety, runtime validation, and IDE autocompletion
+across the codebase, we've formalized these structures into
 explicit Pydantic models. These models represent our explicit assumptions
 about the structure of API objects. (While there _are_ concrete types exported
 in `openai.types`, they are a cumbersome to hold and lack customizability.)
@@ -40,14 +39,9 @@ in `openai.types`, they are a cumbersome to hold and lack customizability.)
 These models serve to:
 1. Validate incoming API payloads against our internal assumptions.
 2. Bridge the gap where official type hints are overly permissive or missing.
-3. Provide a stable interface for downstream logic, shielding us from 
+3. Provide a stable interface for downstream logic, shielding us from
    upstream 'drift' in undocumented API fields.
 """
-
-
-class OpenAIAPI(Enum):
-    RESPONSES = auto()
-    CHAT_COMPLETIONS = auto()
 
 
 class OpenAIOutputSchema(BaseModel):
@@ -86,27 +80,6 @@ class OpenAIResponsesInputMessage(BaseModel):
     content: list[Text | Image]
 
 
-class OpenAIChatCompletionsInputMessage(BaseModel):
-    @dataclass
-    class Text:
-        text: str
-        type: Literal["text"] = "text"
-
-    @dataclass
-    class Image:
-        @dataclass
-        class URL:
-            url: str
-
-        image_url: URL
-        type: Literal["image_url"] = "image_url"
-
-    role: Annotated[
-        OpenAIRole, PlainSerializer(lambda v: v.value, return_type=str)
-    ]
-    content: list[Text | Image]
-
-
 class OpenAIResponsesTool(BaseModel):
     class Parameters(BaseModel):
         type: Literal["object"] = "object"
@@ -125,36 +98,8 @@ class OpenAIResponsesToolResult(BaseModel):
     output: str
 
 
-class OpenAIChatCompletionsTool(BaseModel):
-    class Function(BaseModel):
-        class Parameters(BaseModel):
-            type: Literal["object"] = "object"
-            properties: dict[str, dict[str, Any]]
-            required: list[str] | None = None
-
-        name: str
-        description: str
-        parameters: Parameters
-
-    type: Literal["function"] = "function"
-    function: Function
-
-
-class OpenAIChatCompletionsToolCall(BaseModel):
-    role: Literal["assistant"] = "assistant"
-    content: str | None = None
-    tool_calls: list[ChatCompletionMessageFunctionToolCall]
-
-
-class OpenAIChatCompletionsToolResult(BaseModel):
-    role: Literal["tool"] = "tool"
-    tool_call_id: str
-    content: str
-
-
 @dataclass(frozen=True)
 class OpenAIResponseToken(LanguageModel.ResponseToken):
-    api: OpenAIAPI
     id: str | None = None
 
 
@@ -186,39 +131,14 @@ class OpenAILanguageModel(LanguageModel):
             raise ValueError(
                 "Cannot use tools and an output schema in the same invocation"
             )
-        
-        return await self._invoke_responses(
-            context,
-            last_response_token,
-            tools,
-            output_schema,
-            temperature,
-            top_p,
-            max_tokens,
-        )
 
-    async def _invoke_responses(
-        self,
-        context: LanguageModel.Context,
-        last_response_token: LanguageModel.ResponseToken | None = None,
-        tools: list[LanguageModel.Tool] | None = None,
-        output_schema: dict[str, Any] | None = None,
-        temperature: float = 0.1,
-        top_p: float = 1.0,
-        max_tokens: int | None = None,
-    ) -> tuple[LanguageModel.Context, LanguageModel.ResponseToken | None]:
         input_context = [
-            self._serialize_context_item(item, OpenAIAPI.RESPONSES)
-            for item in context
+            self._serialize_context_item(item) for item in context
         ]
 
-        # Last response token *must* be an OpenAIResponseToken 
-        # for the Responses API
         if (
-            last_response_token is not None and (
-                not isinstance(last_response_token, OpenAIResponseToken)
-                or last_response_token.api is not OpenAIAPI.RESPONSES
-            )
+            last_response_token is not None
+            and not isinstance(last_response_token, OpenAIResponseToken)
         ):
             raise ValueError("Incompatible response token.")
 
@@ -234,13 +154,13 @@ class OpenAILanguageModel(LanguageModel):
         )
         input_top_p = top_p if self._supports_temperature_and_top_p else None
         input_tools = (
-            [self._serialize_tool(tool, OpenAIAPI.RESPONSES) for tool in tools]
+            [self._serialize_tool(tool) for tool in tools]
             if tools is not None
             else None
         )
-        
+
         model_type = self._model_type_id
-        previous_response_id = (last_response_token.id 
+        previous_response_id = (last_response_token.id
                                 if last_response_token is not None
                                 else None)
 
@@ -262,16 +182,14 @@ class OpenAILanguageModel(LanguageModel):
                     response_items.append(
                         OpenAIContextItem(
                             LanguageModel.ContextItem.Role.ASSISTANT,
-                            OpenAIContextItem.BackingItem\
-                                .RESPONSES_TEXT_MESSAGE(
+                            OpenAIContextItem.BackingItem.TEXT_MESSAGE(
                                 item
                             ),
                         )
                         if output_schema is None
                         else OpenAIContextItem(
                             LanguageModel.ContextItem.Role.ASSISTANT,
-                            OpenAIContextItem.BackingItem\
-                                .RESPONSES_STRUCTURE_MESSAGE(
+                            OpenAIContextItem.BackingItem.STRUCTURE_MESSAGE(
                                 item
                             ),
                         )
@@ -280,7 +198,7 @@ class OpenAILanguageModel(LanguageModel):
                     response_items.append(
                         OpenAIContextItem(
                             LanguageModel.ContextItem.Role.ASSISTANT,
-                            OpenAIContextItem.BackingItem.RESPONSES_TOOL_CALL(
+                            OpenAIContextItem.BackingItem.TOOL_CALL(
                                 item
                             ),
                         )
@@ -296,75 +214,7 @@ class OpenAILanguageModel(LanguageModel):
                     # TODO: log that we skipped an item
                     pass
 
-        return response_items, OpenAIResponseToken(OpenAIAPI.RESPONSES, 
-                                                   response.id)
-
-    async def _invoke_chat_completions(
-        self,
-        context: LanguageModel.Context,
-        tools: list[LanguageModel.Tool] | None = None,
-        temperature: float = 0.1,
-        top_p: float = 1.0,
-        max_tokens: int | None = None,
-    ) -> tuple[LanguageModel.Context, LanguageModel.ResponseToken | None]:
-        model_type = self._model_type_id
-        input_context = [
-            self._serialize_context_item(item, OpenAIAPI.CHAT_COMPLETIONS)
-            for item in context
-        ]
-
-        max_output_tokens = max_tokens if max_tokens is not None else None
-        input_temperature = (
-            temperature if self._supports_temperature_and_top_p else None
-        )
-        input_top_p = top_p if self._supports_temperature_and_top_p else None
-        input_tools = (
-            [
-                self._serialize_tool(tool, OpenAIAPI.CHAT_COMPLETIONS)
-                for tool in tools
-            ]
-            if tools is not None
-            else None
-        )
-
-        completion = await self._client.chat.completions.create(
-            messages=input_context,
-            model=model_type,
-            max_tokens=max_output_tokens,
-            temperature=input_temperature,
-            tools=input_tools,
-            top_p=input_top_p,
-        )
-
-        response = completion.choices[0].message
-        content = response.content
-
-        items: LanguageModel.Context = [
-            OpenAIContextItem(
-                LanguageModel.ContextItem.Role.ASSISTANT,
-                OpenAIContextItem.BackingItem.CHAT_COMPLETIONS_MESSAGE(
-                    content
-                ),
-            )
-        ]
-
-        raw_tool_calls = response.tool_calls or []
-        for tool_call in raw_tool_calls:
-            match tool_call:
-                case ChatCompletionMessageFunctionToolCall():
-                    items.append(
-                        OpenAIContextItem(
-                            LanguageModel.ContextItem.Role.ASSISTANT,
-                            OpenAIContextItem.BackingItem\
-                                .CHAT_COMPLETIONS_TOOL_CALL(
-                                tool_call
-                            ),
-                        )
-                    )
-                case _:
-                    raise NotImplementedError
-
-        return items, OpenAIResponseToken(OpenAIAPI.CHAT_COMPLETIONS)
+        return response_items, OpenAIResponseToken(response.id)
 
     def _serialize_text_config(
         self, output_schema: dict[str, Any]
@@ -376,7 +226,7 @@ class OpenAILanguageModel(LanguageModel):
         ).model_dump(by_alias=True)
 
     def _serialize_context_item(
-        self, item: LanguageModel.ContextItem, api: OpenAIAPI
+        self, item: LanguageModel.ContextItem
     ) -> dict[str, Any]:
         match item.content:
             case LanguageModel.ContextItem.Content(
@@ -389,11 +239,9 @@ images: {item.content}")
 
         if not isinstance(item, OpenAIContextItem):
             raise ValueError
-        return item._dictionary_representation(api)
+        return item._dictionary_representation()
 
-    def _serialize_tool(
-        self, tool: LanguageModel.Tool, api: OpenAIAPI
-    ) -> dict[str, Any]:
+    def _serialize_tool(self, tool: LanguageModel.Tool) -> dict[str, Any]:
         required_args = []
         arg_dict = {}
         for arg in tool.arguments:
@@ -402,28 +250,13 @@ images: {item.content}")
             if arg.is_required:
                 required_args.append(arg.name)
 
-        match api:
-            case OpenAIAPI.RESPONSES:
-                return OpenAIResponsesTool(
-                    name=tool.name,
-                    description=tool.description,
-                    parameters=OpenAIResponsesTool.Parameters(
-                        properties=arg_dict, required=required_args
-                    ),
-                ).model_dump()
-            case OpenAIAPI.CHAT_COMPLETIONS:
-                return OpenAIChatCompletionsTool(
-                    function=OpenAIChatCompletionsTool.Function(
-                        name=tool.name,
-                        description=tool.description,
-                        parameters=OpenAIChatCompletionsTool.Function\
-                            .Parameters(
-                            properties=arg_dict, required=required_args
-                        ),
-                    )
-                ).model_dump()
-            case _:
-                raise ValueError
+        return OpenAIResponsesTool(
+            name=tool.name,
+            description=tool.description,
+            parameters=OpenAIResponsesTool.Parameters(
+                properties=arg_dict, required=required_args
+            ),
+        ).model_dump()
 
     @property
     def _model_type_id(self) -> str:
@@ -450,11 +283,9 @@ images: {item.content}")
 
 class OpenAIContextItem(LanguageModel.ContextItem):
     class BackingItem(TaggedEnum):
-        RESPONSES_TEXT_MESSAGE = ResponseOutputMessage
-        RESPONSES_STRUCTURE_MESSAGE = ResponseOutputMessage
-        RESPONSES_TOOL_CALL = ResponseFunctionToolCall
-        CHAT_COMPLETIONS_MESSAGE = str
-        CHAT_COMPLETIONS_TOOL_CALL = ChatCompletionMessageFunctionToolCall
+        TEXT_MESSAGE = ResponseOutputMessage
+        STRUCTURE_MESSAGE = ResponseOutputMessage
+        TOOL_CALL = ResponseFunctionToolCall
         REASONING = ResponseReasoningItem
         CUSTOM = LanguageModel.ContextItem.Content
 
@@ -474,7 +305,7 @@ class OpenAIContextItem(LanguageModel.ContextItem):
             case self.BackingItem(case=self.BackingItem.CUSTOM, item=content):
                 return content
             case self.BackingItem(
-                case=self.BackingItem.RESPONSES_TEXT_MESSAGE, item=message
+                case=self.BackingItem.TEXT_MESSAGE, item=message
             ):
                 if isinstance(message.content, str):
                     content = message.content
@@ -482,7 +313,7 @@ class OpenAIContextItem(LanguageModel.ContextItem):
                     content = message.content[0].text
                 return LanguageModel.ContextItem.Content.TEXT(content)
             case self.BackingItem(
-                case=self.BackingItem.RESPONSES_STRUCTURE_MESSAGE, item=message
+                case=self.BackingItem.STRUCTURE_MESSAGE, item=message
             ):
                 if isinstance(message.content, str):
                     content = message.content
@@ -493,7 +324,7 @@ class OpenAIContextItem(LanguageModel.ContextItem):
                     parsed_output
                 )
             case self.BackingItem(
-                case=self.BackingItem.RESPONSES_TOOL_CALL, item=tool_call
+                case=self.BackingItem.TOOL_CALL, item=tool_call
             ):
                 return LanguageModel.ContextItem.Content.TOOL_CALL(
                     (
@@ -502,30 +333,12 @@ class OpenAIContextItem(LanguageModel.ContextItem):
                         json.loads(tool_call.arguments),
                     )
                 )
-            case self.BackingItem(
-                case=self.BackingItem.CHAT_COMPLETIONS_MESSAGE, item=message
-            ):
-                return LanguageModel.ContextItem.Content.TEXT(message)
-            case self.BackingItem(
-                case=self.BackingItem.CHAT_COMPLETIONS_TOOL_CALL,
-                item=tool_call,
-            ):
-                tool_call = cast(
-                    ChatCompletionMessageFunctionToolCall, tool_call
-                )
-                return LanguageModel.ContextItem.Content.TOOL_CALL(
-                    (
-                        tool_call.id,
-                        tool_call.function.name,
-                        json.loads(tool_call.function.arguments),
-                    )
-                )
             case self.BackingItem(case=self.BackingItem.REASONING):
                 return LanguageModel.ContextItem.Content.METADATA()
             case _:
                 raise ValueError
 
-    def _dictionary_representation(self, api: OpenAIAPI) -> dict[str, Any]:
+    def _dictionary_representation(self) -> dict[str, Any]:
         match self.__backing_item:
             case self.BackingItem(case=self.BackingItem.CUSTOM, item=content):
                 openai_role = self.__role_to_openai_role(self.__role)
@@ -534,22 +347,22 @@ class OpenAIContextItem(LanguageModel.ContextItem):
                         case=LanguageModel.ContextItem.Content.TEXT,
                         item=message,
                     ):
-                        model = OpenAIContextItem.__make_text_message_by_api(
-                            api, message, openai_role
+                        model = OpenAIContextItem.__make_text_message(
+                            message, openai_role
                         )
                     case LanguageModel.ContextItem.Content(
                         case=LanguageModel.ContextItem.Content.IMAGE_URL,
                         item=url,
                     ):
-                        model = OpenAIContextItem.__make_image_message_by_api(
-                            api, url, openai_role
+                        model = OpenAIContextItem.__make_image_message(
+                            url, openai_role
                         )
                     case LanguageModel.ContextItem.Content(
                         case=LanguageModel.ContextItem.Content.STRUCTURE,
                         item=structure,
                     ):
-                        model = OpenAIContextItem.__make_text_message_by_api(
-                            api, json.dumps(structure), openai_role
+                        model = OpenAIContextItem.__make_text_message(
+                            json.dumps(structure), openai_role
                         )
                     case LanguageModel.ContextItem.Content(
                         case=LanguageModel.ContextItem.Content.TOOL_CALL,
@@ -566,16 +379,9 @@ class OpenAIContextItem(LanguageModel.ContextItem):
                         case=LanguageModel.ContextItem.Content.TOOL_RESULT,
                         item=(id, payload),
                     ):
-                        match api:
-                            case OpenAIAPI.RESPONSES:
-                                model = OpenAIResponsesToolResult(
-                                    call_id=id, output=json.dumps(payload)
-                                )
-                            case OpenAIAPI.CHAT_COMPLETIONS:
-                                model = OpenAIChatCompletionsToolResult(
-                                    tool_call_id=id,
-                                    content=json.dumps(payload),
-                                )
+                        model = OpenAIResponsesToolResult(
+                            call_id=id, output=json.dumps(payload)
+                        )
                     case LanguageModel.ContextItem.Content(
                         case=LanguageModel.ContextItem.Content.METADATA
                     ):
@@ -583,27 +389,15 @@ class OpenAIContextItem(LanguageModel.ContextItem):
                     case _:
                         raise ValueError
             case self.BackingItem(
-                case=self.BackingItem.RESPONSES_TEXT_MESSAGE, item=message
+                case=self.BackingItem.TEXT_MESSAGE, item=message
             ) | self.BackingItem(
-                case=self.BackingItem.RESPONSES_STRUCTURE_MESSAGE, item=message
+                case=self.BackingItem.STRUCTURE_MESSAGE, item=message
             ):
                 model = cast(ResponseOutputMessage, message)
             case self.BackingItem(
-                case=self.BackingItem.RESPONSES_TOOL_CALL, item=tool_call
+                case=self.BackingItem.TOOL_CALL, item=tool_call
             ):
                 model = cast(ResponseFunctionToolCall, tool_call)
-            case self.BackingItem(
-                case=self.BackingItem.CHAT_COMPLETIONS_MESSAGE, item=message
-            ):
-                openai_role = self.__role_to_openai_role(self.__role)
-                model = OpenAIContextItem.__make_text_message_by_api(
-                    api, message, openai_role
-                )
-            case self.BackingItem(
-                case=self.BackingItem.CHAT_COMPLETIONS_TOOL_CALL,
-                item=tool_call,
-            ):
-                model = OpenAIChatCompletionsToolCall(tool_calls=[tool_call])
             case self.BackingItem(
                 case=self.BackingItem.REASONING, item=reasoning
             ):
@@ -620,49 +414,22 @@ class OpenAIContextItem(LanguageModel.ContextItem):
         return model.model_dump()
 
     @staticmethod
-    def __make_text_message_by_api(
-        api: OpenAIAPI, text: str, role: OpenAIRole
-    ) -> OpenAIResponsesInputMessage | OpenAIChatCompletionsInputMessage:
-        match api:
-            case OpenAIAPI.CHAT_COMPLETIONS:
-                return OpenAIChatCompletionsInputMessage(
-                    role=role,
-                    content=[
-                        OpenAIChatCompletionsInputMessage.Text(text=text)
-                    ],
-                )
-            case OpenAIAPI.RESPONSES:
-                return OpenAIResponsesInputMessage(
-                    role=role,
-                    content=[OpenAIResponsesInputMessage.Text(text=text)],
-                )
-            case _:
-                raise ValueError(f"Invalid api: {api}")
+    def __make_text_message(
+        text: str, role: OpenAIRole
+    ) -> OpenAIResponsesInputMessage:
+        return OpenAIResponsesInputMessage(
+            role=role,
+            content=[OpenAIResponsesInputMessage.Text(text=text)],
+        )
 
     @staticmethod
-    def __make_image_message_by_api(
-        api: OpenAIAPI, url: str, role: OpenAIRole
-    ) -> OpenAIResponsesInputMessage | OpenAIChatCompletionsInputMessage:
-        match api:
-            case OpenAIAPI.CHAT_COMPLETIONS:
-                wrapped_url = OpenAIChatCompletionsInputMessage.Image.URL(
-                    url=url
-                )
-                return OpenAIChatCompletionsInputMessage(
-                    role=role,
-                    content=[
-                        OpenAIChatCompletionsInputMessage.Image(
-                            image_url=wrapped_url
-                        )
-                    ],
-                )
-            case OpenAIAPI.RESPONSES:
-                return OpenAIResponsesInputMessage(
-                    role=role,
-                    content=[OpenAIResponsesInputMessage.Image(image_url=url)],
-                )
-            case _:
-                raise ValueError(f"Invalid api: {api}")
+    def __make_image_message(
+        url: str, role: OpenAIRole
+    ) -> OpenAIResponsesInputMessage:
+        return OpenAIResponsesInputMessage(
+            role=role,
+            content=[OpenAIResponsesInputMessage.Image(image_url=url)],
+        )
 
     @staticmethod
     def __role_to_openai_role(
@@ -678,4 +445,4 @@ class OpenAIContextItem(LanguageModel.ContextItem):
             case LanguageModel.ContextItem.Role.TOOL:
                 return OpenAIRole.TOOL
             case _:
-                raise ValueError
+                raise ValueError(f"Invalid role: {role}")
