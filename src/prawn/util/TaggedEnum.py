@@ -22,9 +22,7 @@ class TaggedEnumMeta(EnumMeta):
                 fresh[k] = v
                 continue
 
-            if (isinstance(v, type)
-                or get_origin(v) is not None 
-                or isinstance(v, str)):
+            if (isinstance(v, (type, str)) or get_origin(v) is not None):
                 declared[k] = v
                 fresh[k] = next_case
                 next_case += 1

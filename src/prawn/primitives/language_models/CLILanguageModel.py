@@ -13,10 +13,6 @@ _Role = LanguageModel.ContextItem.Role
 _Content = LanguageModel.ContextItem.Content
 
 
-class CLIResponseToken:
-    pass
-
-
 class CLIContextItem(LanguageModel.ContextItem):
     def __init__(self, role: _Role, content: _Content) -> None:
         self._role = role
@@ -49,6 +45,12 @@ class CLILanguageModel:
         top_p: float = 1.0,
         max_tokens: int | None = None,
     ) -> tuple[LanguageModel.Context, LanguageModel.ResponseToken | None]:
+        if output_schema is not None:
+            raise NotImplementedError(
+                "CLILanguageModel does not support structured output; "
+                "use it for text-only testing."
+            )
+
         print("\n=== Context ===")
         for item in context:
             match item.content:
@@ -73,4 +75,6 @@ class CLILanguageModel:
         response_text = await loop.run_in_executor(None, input, "> ")
 
         new_item = CLIContextItem(_Role.ASSISTANT, _Content.TEXT(response_text))
-        return [new_item], CLIResponseToken()
+        # No token: CLI has no server-side state to continue from, so the
+        # session must resend the full context on every subsequent call.
+        return [new_item], None
