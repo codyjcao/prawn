@@ -8,7 +8,7 @@ from typing import Any, Type
 from pydantic import TypeAdapter, BaseModel
 from pydantic.json_schema import GenerateJsonSchema, JsonSchemaValue
 
-from prawn.protocols import JSONSchema
+from prawn.protocols.JSONSchema import JSONSchema
 
 
 class PydanticBackedJSONSchema:
