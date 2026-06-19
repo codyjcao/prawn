@@ -23,7 +23,7 @@ class LanguageModelSession:
         self.__language_model = language_model
 
         self.__context = context or []
-        self.__input_buffer = []
+        self.__input_buffer: LanguageModel.Context = []
         self.__last_response_token = last_response_token
 
         self.__context_lock = Lock()
@@ -78,8 +78,40 @@ class LanguageModelSession:
                 )
             )
 
+    async def respond(self) -> str:
+        async with self.__context_lock:
+            input_items = self.__input_buffer
+            last_token = self.__last_response_token
+
+            if last_token is None:
+                input_items = self.__context + input_items
+
+            message_output = None
+            async def message_handler(message: str):
+                nonlocal message_output
+                message_output = message
+
+            response, token = await self.invoke(
+                self.__language_model,
+                input_items,
+                last_token,
+                None,
+                message_handler=message_handler
+            )
+
+            if message_output is None:
+                raise ValueError("Response was not generated")
+
+            self.__context.extend(input_items)
+            self.__context.extend(response)
+            self.__last_response_token = token
+            self.__input_buffer = []
+
+            return message_output
+
     async def output[T](self, output_type: Type[T]) -> T:
-        if isinstance(output_type, type) and issubclass(output_type, BaseModel):
+        if (isinstance(output_type, type) 
+            and issubclass(output_type, BaseModel)):
             json_schema = PydanticBackedJSONSchema.from_base_model(
                 output_type
             )
