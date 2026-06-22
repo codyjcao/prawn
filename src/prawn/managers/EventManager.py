@@ -14,7 +14,6 @@ class EventManager[TypedEvent: EventPrimitive]:
         source: EventSourcePrimitive[TypedEvent]
     ):
         self.__executor = executor
-        self.__event_history: list[TypedEvent] = []
         self.__source = source
     
     async def execute_event(self, event: TypedEvent) -> TypedEvent:
@@ -24,13 +23,4 @@ class EventManager[TypedEvent: EventPrimitive]:
         async for event in self.__source.events():
             response = await self.execute_event(event)
             await self.__source.send_outbound_event(response)
-            self.__event_history += [event, response]
-
-    @property
-    def history(self) -> list[TypedEvent]:
-        return self.__event_history
-
-
-
-
     
