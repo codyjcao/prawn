@@ -107,7 +107,7 @@ class DiscordEvent(EventPrimitive[DiscordEventData]):
                 )
 
 
-class DiscordEventSource(EventSourcePrimitive, Connectable):
+class DiscordEventSource(EventSourcePrimitive[DiscordEvent], Connectable):
     def __init__(
         self,
         bot_token: str,
