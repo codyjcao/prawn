@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-__all__ = ("EventExecutable",)
+__all__ = ("EventHandler",)
 
 from typing import Protocol, runtime_checkable
 
@@ -9,5 +9,5 @@ from prawn.primitives import EventPrimitive
 
 
 @runtime_checkable
-class EventExecutable[TypedEvent: EventPrimitive](Protocol):
-    async def execute(self, event: TypedEvent) -> TypedEvent: ...
+class EventHandler[TypedEvent: EventPrimitive](Protocol):
+    async def handle(self, event: TypedEvent) -> TypedEvent | None: ...

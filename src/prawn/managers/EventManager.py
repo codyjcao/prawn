@@ -1,26 +1,26 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from asyncio import create_task
-
 from prawn.primitives import EventPrimitive, EventSourcePrimitive
-from prawn.protocols import EventExecutable
+from prawn.protocols import EventHandler
 
 
 class EventManager[TypedEvent: EventPrimitive]:
     def __init__(
         self, 
-        executor: EventExecutable[TypedEvent],
+        handler: EventHandler[TypedEvent],
         source: EventSourcePrimitive[TypedEvent]
     ):
-        self.__executor = executor
+        self.__handler = handler
         self.__source = source
     
-    async def execute_event(self, event: TypedEvent) -> TypedEvent:
-        return await self.__executor.execute(event)
+    async def handle_event(self, event: TypedEvent) -> None:
+        await self.__handler.handle(event)
 
-    async def stream_events(self) -> None:
+    async def run_events(self) -> None:
         async for event in self.__source.events():
-            response = await self.execute_event(event)
+            response = await self.handle_event(event)
+            if response is None:
+                continue
             await self.__source.send_outbound_event(response)
     
