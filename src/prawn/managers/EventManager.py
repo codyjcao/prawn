@@ -13,9 +13,9 @@ class EventManager[TypedEvent: EventPrimitive]:
     ):
         self.__handler = handler
         self.__source = source
-    
-    async def handle_event(self, event: TypedEvent) -> None:
-        await self.__handler.handle(event)
+
+    async def handle_event(self, event: TypedEvent) -> TypedEvent | None:
+        return await self.__handler.handle(event)
 
     async def run_events(self) -> None:
         async for event in self.__source.events():
@@ -23,4 +23,3 @@ class EventManager[TypedEvent: EventPrimitive]:
             if response is None:
                 continue
             await self.__source.send_outbound_event(response)
-    

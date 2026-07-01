@@ -124,6 +124,8 @@ class DiscordEventSource(EventSourcePrimitive[DiscordEvent], Connectable):
                 return
             if message.guild is None:
                 return
+            if not message.content.startswith("!"):
+                return
 
             event = DiscordEvent(
                 DiscordEvent.BackingItem.MESSAGE_CREATE(message)

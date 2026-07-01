@@ -2,3 +2,5 @@
 # -*- coding: utf-8 -*-
 
 from .DiscordEventSource import *
+from .DiscordEvent import *
+from .DiscordEventHandler import *
