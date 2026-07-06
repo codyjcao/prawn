@@ -21,7 +21,7 @@ class DiscordEventSource(EventSourcePrimitive[DiscordEvent], Connectable):
         bot_token: str,
         *,
         intents: discord.Intents | None = None,
-        name: str = "discord",
+        name: str = "PrawnAssistant",
     ) -> None:
         self._bot_token = bot_token
         self._name = name
@@ -124,7 +124,7 @@ class DiscordEventSource(EventSourcePrimitive[DiscordEvent], Connectable):
                 return
             if message.guild is None:
                 return
-            if not message.content.startswith("!"):
+            if not message.content.startswith("!prawn "):
                 return
 
             event = DiscordEvent(

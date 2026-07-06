@@ -29,12 +29,6 @@ class DiscordOutboundPayload(NamedTuple):
 
 
 class DiscordEvent(EventPrimitive[DiscordEventData]):
-    # DiscordEventData/DiscordOutboundPayload are defined at module level,
-    # not nested here, because a nested TaggedEnum (BackingItem, below) can't
-    # see sibling names declared earlier in the *same* enclosing class body —
-    # only module globals and outer function scopes are visible to it. These
-    # two assignments just re-expose the module-level types under the nicer
-    # DiscordEvent.Data / DiscordEvent.OutboundPayload names.
     Data = DiscordEventData
     OutboundPayload = DiscordOutboundPayload
 
