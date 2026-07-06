@@ -28,3 +28,7 @@ class EventSourcePrimitive[TypedEvent: EventPrimitive](Protocol):
     async def send_outbound_event(
         self, outbound_event: TypedEvent
     ) -> None: ...
+
+
+class EventHandlerPrimitive[TypedEvent: EventPrimitive](Protocol):
+    async def handle(self, event: TypedEvent) -> TypedEvent | None: ...

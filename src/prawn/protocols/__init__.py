@@ -3,4 +3,3 @@
 
 from .Connectable import *
 from .JSONSchema import *
-from .EventHandler import *

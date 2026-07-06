@@ -1,14 +1,13 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from prawn.protocols import EventHandler
-from prawn.primitives import LanguageModel
+from prawn.primitives import LanguageModel, EventHandlerPrimitive
 from prawn.sessions import LanguageModelSession
 
 from .DiscordEvent import DiscordEvent, DiscordOutboundPayload
 
 
-class DiscordEventHandler(EventHandler[DiscordEvent]):
+class DiscordEventHandler(EventHandlerPrimitive[DiscordEvent]):
     def __init__(self, language_model: LanguageModel):
         system_context_item = language_model.make_context_item(
             role=LanguageModel.ContextItem.Role.SYSTEM,
@@ -33,7 +32,7 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
         event: DiscordEvent,
     ) -> DiscordEvent:
         data = event.data
-        await self.__session.input(data.text)
+        await self.__session.input(f"[{data.author_id}] {data.text}")
         response_text = await self.__session.respond()
 
         return DiscordEvent(

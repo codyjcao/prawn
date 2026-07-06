@@ -1,14 +1,17 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from prawn.primitives import EventPrimitive, EventSourcePrimitive
-from prawn.protocols import EventHandler
+from prawn.primitives import (
+    EventHandlerPrimitive,
+    EventSourcePrimitive,
+    EventPrimitive, 
+)
 
 
 class EventManager[TypedEvent: EventPrimitive]:
     def __init__(
         self, 
-        handler: EventHandler[TypedEvent],
+        handler: EventHandlerPrimitive[TypedEvent],
         source: EventSourcePrimitive[TypedEvent]
     ):
         self.__handler = handler
