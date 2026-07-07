@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 
 import discord
 
-from prawn.primitives import EventPrimitive
+from prawn.primitives import Event
 from prawn.util import TaggedEnum
 
 
@@ -28,7 +28,7 @@ class DiscordOutboundPayload(NamedTuple):
     reply_to_message_id: str | None = None
 
 
-class DiscordEvent(EventPrimitive[DiscordEventData]):
+class DiscordEvent(Event[DiscordEventData]):
     Data = DiscordEventData
     OutboundPayload = DiscordOutboundPayload
 
