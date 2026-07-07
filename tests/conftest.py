@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from typing import Any
 from unittest.mock import MagicMock
 
 import discord
@@ -9,16 +10,33 @@ from prawn.primitives import LanguageModel
 
 @dataclass
 class MockContextItem:
+    # Pyright requires nested types to be present as class members to satisfy
+    # a Protocol that defines them as nested classes.
+    Role = LanguageModel.ContextItem.Role
+    Content = LanguageModel.ContextItem.Content
+
     role: LanguageModel.ContextItem.Role
     content: LanguageModel.ContextItem.Content
 
 
 class StubLanguageModel:
-    def make_context_item(self, role, content):
+    def make_context_item(
+        self,
+        role: LanguageModel.ContextItem.Role,
+        content: LanguageModel.ContextItem.Content,
+    ) -> MockContextItem:
         return MockContextItem(role=role, content=content)
 
-    async def invoke(self, context, last_response_token=None, tools=None,
-                     output_schema=None, **kwargs):
+    async def invoke(
+        self,
+        context: LanguageModel.Context,
+        last_response_token: LanguageModel.ResponseToken | None = None,
+        tools: list[LanguageModel.Tool] | None = None,
+        output_schema: dict[str, Any] | None = None,
+        temperature: float = 0.1,
+        top_p: float = 1.0,
+        max_tokens: int | None = None,
+    ) -> tuple[LanguageModel.Context, LanguageModel.ResponseToken | None]:
         item = MockContextItem(
             role=LanguageModel.ContextItem.Role.ASSISTANT,
             content=LanguageModel.ContextItem.Content.TEXT("mock response"),

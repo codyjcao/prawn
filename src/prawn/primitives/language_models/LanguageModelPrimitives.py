@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from typing import Protocol, NamedTuple, Type, Any
+from typing import Protocol, NamedTuple, Type, Any, runtime_checkable
 from enum import Enum, auto
 
 from prawn.util import TaggedEnum
@@ -16,16 +16,24 @@ class LanguageModelType(Enum):
 
 
 class LanguageModel(Protocol):
-    class Tool(NamedTuple):
+    @runtime_checkable
+    class Tool(Protocol):
         class Argument(NamedTuple):
             name: str
             description: str
             data_type: Type[Any]
             is_required: bool
 
-        name: str
-        description: str
-        arguments: list[Argument]
+        @property
+        def name(self) -> str: ...
+
+        @property
+        def description(self) -> str: ...
+
+        @property
+        def arguments(self) -> list[Argument]: ...
+
+        async def execute(self, args: dict[str, Any]) -> str: ...
 
     class ContextItem(Protocol):
         class Role(Enum):

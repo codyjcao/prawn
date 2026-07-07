@@ -78,36 +78,89 @@ class LanguageModelSession:
                 )
             )
 
-    async def respond(self) -> str:
+    async def respond(
+        self,
+        tools: list[LanguageModel.Tool] | None = None,
+        max_iterations: int = 10,
+    ) -> str:
         async with self.__context_lock:
-            input_items = self.__input_buffer
             last_token = self.__last_response_token
+            tool_map = {t.name: t for t in tools} if tools else {}
 
+            next_context: LanguageModel.Context = self.__input_buffer
             if last_token is None:
-                input_items = self.__context + input_items
+                next_context = self.__context + next_context
 
-            message_output = None
-            async def message_handler(message: str):
-                nonlocal message_output
-                message_output = message
+            all_new_items: LanguageModel.Context = []
+            text_output: str | None = None
 
-            response, token = await self.invoke(
-                self.__language_model,
-                input_items,
-                last_token,
-                None,
-                message_handler=message_handler
-            )
+            for _ in range(max_iterations):
+                response, last_token = await self.__language_model.invoke(
+                    context=next_context,
+                    last_response_token=last_token,
+                    tools=tools,
+                )
 
-            if message_output is None:
-                raise ValueError("Response was not generated")
+                tool_results: LanguageModel.Context = []
+                for item in response:
+                    match item.content:
+                        case LanguageModel.ContextItem.Content(
+                            case=LanguageModel.ContextItem.Content.TOOL_CALL,
+                            item=(call_id, name, args),
+                        ):
+                            result = await tool_map[name].execute(args)
+                            tool_results.append(
+                                self.__language_model.make_context_item(
+                                    role=LanguageModel.ContextItem.Role.TOOL,
+                                    content=LanguageModel.ContextItem.Content.
+                                    TOOL_RESULT(
+                                        (call_id, result)
+                                    ),
+                                )
+                            )
+                        case LanguageModel.ContextItem.Content(
+                            case=LanguageModel.ContextItem.Content.TEXT,
+                            item=text,
+                        ):
+                            text_output = text
+                        case LanguageModel.ContextItem.Content(
+                            case=LanguageModel.ContextItem.Content.METADATA
+                        ):
+                            pass
+                        case _:
+                            raise ValueError(
+                                f"Unexpected content in respond(): {item.
+                                                                    content}"
+                            )
 
-            self.__context.extend(input_items)
-            self.__context.extend(response)
-            self.__last_response_token = token
+                all_new_items.extend(response)
+                all_new_items.extend(tool_results)
+
+                if text_output is not None:
+                    break
+
+                if not tool_results:
+                    raise ValueError(
+                        "Model produced neither text nor tool calls"
+                    )
+
+                next_context = (
+                    tool_results
+                    if last_token is not None
+                    else self.__context + self.__input_buffer + all_new_items
+                )
+            else:
+                raise RuntimeError(
+                    f"Agentic loop did not terminate within {max_iterations} \
+iterations"
+                )
+
+            self.__context.extend(self.__input_buffer)
+            self.__context.extend(all_new_items)
+            self.__last_response_token = last_token
             self.__input_buffer = []
 
-            return message_output
+            return text_output
 
     async def output[T](self, output_type: Type[T]) -> T:
         if (isinstance(output_type, type) 
