@@ -5,3 +5,4 @@ from .ConcreteLanguageModelPrimitives import *
 from .LanguageModelPrimitives import *
 from .OpenAILanguageModel import *
 from .CLILanguageModel import *
+from .ExecutableTool import *
