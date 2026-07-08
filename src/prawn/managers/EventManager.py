@@ -4,7 +4,7 @@
 from prawn.primitives import (
     EventHandler,
     EventSource,
-    Event, 
+    Event,
 )
 
 
