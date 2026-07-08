@@ -9,13 +9,13 @@ from typing import AsyncIterator, Self
 import discord
 from discord.ext import commands
 
-from prawn.primitives import EventPrimitive, EventSourcePrimitive
+from prawn.primitives import EventSource
 from prawn.protocols import Connectable
 
 from .DiscordEvent import DiscordEvent
 
 
-class DiscordEventSource(EventSourcePrimitive[DiscordEvent], Connectable):
+class DiscordEventSource(EventSource[DiscordEvent], Connectable):
     def __init__(
         self,
         bot_token: str,
@@ -26,15 +26,11 @@ class DiscordEventSource(EventSourcePrimitive[DiscordEvent], Connectable):
         self._bot_token = bot_token
         self._name = name
 
+        # must be enabled in the developer portal as well
+        # required to receive message events
         intents = intents or discord.Intents.default()
-        # Privileged intent, required to receive message text at all. Must
-        # also be enabled manually for the bot application in the Discord
-        # Developer Portal, or on_message will see an empty .content.
         intents.message_content = True
 
-        # command_prefix is required by commands.Bot's constructor but
-        # unused here: this adapter only deals in on_message/send_outbound_event,
-        # never traditional prefix commands.
         self._bot = commands.Bot(command_prefix="!", intents=intents)
         self._queue: asyncio.Queue[DiscordEvent] = asyncio.Queue()
         self._start_task: asyncio.Task | None = None
@@ -89,11 +85,8 @@ class DiscordEventSource(EventSourcePrimitive[DiscordEvent], Connectable):
         return drain_queue()
 
     async def send_outbound_event(
-        self, outbound_event: EventPrimitive
+        self, outbound_event: DiscordEvent
     ) -> None:
-        if not isinstance(outbound_event, DiscordEvent):
-            raise ValueError(f"Incompatible event: {outbound_event!r}")
-
         match outbound_event._backing_item:
             case DiscordEvent.BackingItem(
                 case=DiscordEvent.BackingItem.MESSAGE_SEND, item=payload

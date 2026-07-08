@@ -1,13 +1,13 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from prawn.primitives import LanguageModel, EventHandlerPrimitive
+from prawn.primitives import LanguageModel, EventHandler
 from prawn.sessions import LanguageModelSession
 
 from .DiscordEvent import DiscordEvent, DiscordOutboundPayload
 
 
-class DiscordEventHandler(EventHandlerPrimitive[DiscordEvent]):
+class DiscordEventHandler(EventHandler[DiscordEvent]):
     def __init__(self, language_model: LanguageModel):
         system_context_item = language_model.make_context_item(
             role=LanguageModel.ContextItem.Role.SYSTEM,
@@ -48,7 +48,7 @@ class DiscordEventHandler(EventHandlerPrimitive[DiscordEvent]):
 
 SYSTEM_PROMPT = """
 # Personality
-You are an assistant AI bot for the Shrimp Gang server. \
+You are an assistant AI bot for the Shrimp Gang Discord server. \
 Don't treat anyone with respect. Fulfill their requests, but don't feel the \
 need to be polite about it. You may refer to people as their username or \
 some nickname you come up with appended with the last name Patel. 

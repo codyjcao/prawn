@@ -6,7 +6,9 @@ from tests.conftest import make_discord_message
 
 
 def make_inbound():
-    return DiscordEvent(DiscordEvent.BackingItem.MESSAGE_CREATE(make_discord_message()))
+    return DiscordEvent(
+        DiscordEvent.BackingItem.MESSAGE_CREATE(make_discord_message())
+    )
 
 
 def make_outbound():

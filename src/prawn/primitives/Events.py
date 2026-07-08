@@ -5,7 +5,7 @@ from typing import Protocol, AsyncIterator
 from datetime import datetime
 
 
-class EventPrimitive[DataType](Protocol):
+class Event[DataType](Protocol):
     @property
     def kind(self) -> str: ...
 
@@ -19,7 +19,7 @@ class EventPrimitive[DataType](Protocol):
     def id(self) -> str: ...
 
 
-class EventSourcePrimitive[TypedEvent: EventPrimitive](Protocol):
+class EventSource[TypedEvent: Event](Protocol):
     @property
     def name(self) -> str: ...
 
@@ -30,5 +30,5 @@ class EventSourcePrimitive[TypedEvent: EventPrimitive](Protocol):
     ) -> None: ...
 
 
-class EventHandlerPrimitive[TypedEvent: EventPrimitive](Protocol):
+class EventHandler[TypedEvent: Event](Protocol):
     async def handle(self, event: TypedEvent) -> TypedEvent | None: ...
