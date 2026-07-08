@@ -51,7 +51,9 @@ def make_discord_message(content="!ping", guild_id=333):
     msg.created_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
     msg.attachments = []
     msg.channel.id = 111
+    msg.channel.name = "general"
     msg.author.id = 222
+    msg.author.display_name = "Codes"
     msg.author.bot = False
     if guild_id is not None:
         msg.guild = MagicMock()
