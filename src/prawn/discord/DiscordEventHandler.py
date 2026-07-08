@@ -32,7 +32,8 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
         event: DiscordEvent,
     ) -> DiscordEvent:
         data = event.data
-        await self.__session.input(f"[{data.author_id}] {data.text}")
+        speaker = data.author_name or data.author_id
+        await self.__session.input(f"[{speaker}] {data.text}")
         response_text = await self.__session.respond()
 
         return DiscordEvent(

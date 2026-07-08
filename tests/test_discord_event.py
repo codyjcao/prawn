@@ -13,7 +13,9 @@ def test_message_create_data():
     data = event.data
     assert data.text == "!ping"
     assert data.channel_id == "111"
+    assert data.channel_name == "general"
     assert data.author_id == "222"
+    assert data.author_name == "Codes"
     assert data.guild_id == "333"
     assert data.attachment_urls == []
 
@@ -41,5 +43,7 @@ def test_message_send_data():
     data = event.data
     assert data.text == "hello"
     assert data.channel_id == "111"
+    assert data.channel_name is None
     assert data.author_id is None
+    assert data.author_name is None
     assert data.attachment_urls == []

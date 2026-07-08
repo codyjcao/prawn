@@ -18,7 +18,9 @@ class DiscordEventData(NamedTuple):
     text: str
     attachment_urls: list[str]
     channel_id: str
+    channel_name: str | None
     author_id: str | None
+    author_name: str | None
     guild_id: str | None
 
 
@@ -80,7 +82,9 @@ class DiscordEvent(Event[DiscordEventData]):
                     text=message.content,
                     attachment_urls=[a.url for a in message.attachments],
                     channel_id=str(message.channel.id),
+                    channel_name=getattr(message.channel, "name", None),
                     author_id=str(message.author.id),
+                    author_name=message.author.display_name,
                     guild_id=str(message.guild.id) if message.guild else None,
                 )
             case self.BackingItem(
@@ -90,7 +94,9 @@ class DiscordEvent(Event[DiscordEventData]):
                     text=payload.text,
                     attachment_urls=[],
                     channel_id=payload.channel_id,
+                    channel_name=None,
                     author_id=None,
+                    author_name=None,
                     guild_id=None,
                 )
             case _:
