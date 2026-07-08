@@ -15,6 +15,7 @@ from pydantic import (
 from openai import AsyncOpenAI
 from openai.types.responses import (
     ResponseFunctionToolCall,
+    ResponseFunctionWebSearch,
     ResponseReasoningItem,
     ResponseOutputMessage,
     Response,
@@ -104,9 +105,15 @@ class OpenAIResponseToken(LanguageModel.ResponseToken):
 
 
 class OpenAILanguageModel(LanguageModel):
-    def __init__(self, model_type: LanguageModelType, api_key: str):
+    def __init__(
+        self,
+        model_type: LanguageModelType,
+        api_key: str,
+        enable_web_search: bool = True,
+    ):
         self._model_type = model_type
         self._client = AsyncOpenAI(api_key=api_key)
+        self._enable_web_search = enable_web_search
 
     def make_context_item(
         self,
@@ -153,11 +160,18 @@ class OpenAILanguageModel(LanguageModel):
             temperature if self._supports_temperature_and_top_p else None
         )
         input_top_p = top_p if self._supports_temperature_and_top_p else None
-        input_tools = (
+        input_tools: list[dict[str, Any]] = (
             [self._serialize_tool(tool) for tool in tools]
             if tools is not None
-            else None
+            else []
         )
+        if (
+            output_schema is None
+            and self._enable_web_search
+            and self._supports_web_search
+        ):
+            input_tools.append({"type": "web_search"})
+        input_tools = input_tools or None
 
         model_type = self._model_type_id
         previous_response_id = (last_response_token.id
@@ -208,6 +222,15 @@ class OpenAILanguageModel(LanguageModel):
                         OpenAIContextItem(
                             LanguageModel.ContextItem.Role.ASSISTANT,
                             OpenAIContextItem.BackingItem.REASONING(item),
+                        )
+                    )
+                case ResponseFunctionWebSearch():
+                    response_items.append(
+                        OpenAIContextItem(
+                            LanguageModel.ContextItem.Role.ASSISTANT,
+                            OpenAIContextItem.BackingItem.WEB_SEARCH_CALL(
+                                item
+                            ),
                         )
                     )
                 case _:
@@ -280,6 +303,13 @@ images: {item.content}")
             LanguageModelType.GPT_5_4_MINI,
         )
 
+    @property
+    def _supports_web_search(self) -> bool:
+        return self._model_type in (
+            LanguageModelType.GPT_5_4,
+            LanguageModelType.GPT_5_4_MINI,
+        )
+
 
 class OpenAIContextItem(LanguageModel.ContextItem):
     class BackingItem(TaggedEnum):
@@ -287,6 +317,7 @@ class OpenAIContextItem(LanguageModel.ContextItem):
         STRUCTURE_MESSAGE = ResponseOutputMessage
         TOOL_CALL = ResponseFunctionToolCall
         REASONING = ResponseReasoningItem
+        WEB_SEARCH_CALL = ResponseFunctionWebSearch
         CUSTOM = LanguageModel.ContextItem.Content
 
     def __init__(
@@ -334,6 +365,8 @@ class OpenAIContextItem(LanguageModel.ContextItem):
                     )
                 )
             case self.BackingItem(case=self.BackingItem.REASONING):
+                return LanguageModel.ContextItem.Content.METADATA()
+            case self.BackingItem(case=self.BackingItem.WEB_SEARCH_CALL):
                 return LanguageModel.ContextItem.Content.METADATA()
             case _:
                 raise ValueError
@@ -398,6 +431,10 @@ class OpenAIContextItem(LanguageModel.ContextItem):
                 case=self.BackingItem.TOOL_CALL, item=tool_call
             ):
                 model = cast(ResponseFunctionToolCall, tool_call)
+            case self.BackingItem(
+                case=self.BackingItem.WEB_SEARCH_CALL, item=web_search_call
+            ):
+                model = cast(ResponseFunctionWebSearch, web_search_call)
             case self.BackingItem(
                 case=self.BackingItem.REASONING, item=reasoning
             ):
