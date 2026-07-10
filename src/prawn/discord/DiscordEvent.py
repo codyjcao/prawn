@@ -14,45 +14,70 @@ from prawn.primitives import Event
 from prawn.util import TaggedEnum
 
 
-class DiscordEventData(NamedTuple):
-    text: str
-    attachment_urls: list[str]
-    channel_id: str
-    channel_name: str | None
-    author_id: str | None
-    author_name: str | None
-    guild_id: str | None
-
-
 class DiscordOutboundPayload(NamedTuple):
-    channel_id: str
+    channel_id: int
     text: str
-    reply_to_message_id: str | None = None
+    reply_to_message_id: int | None = None
 
 
-class DiscordEvent(Event[DiscordEventData]):
-    Data = DiscordEventData
-    OutboundPayload = DiscordOutboundPayload
+class ResearchCommandInvocation(NamedTuple):
+    interaction: discord.Interaction
+    query: str
+
+
+class InteractionReplyPayload(NamedTuple):
+    interaction: discord.Interaction
+    text: str
+
+
+class DiscordEvent(Event):
+    class Data(NamedTuple):
+        text: str
+        attachment_urls: list[str]
+        author_id: int | None
+        author_name: str | None
+        guild_id: int | None
+        query: str | None = None
 
     class BackingItem(TaggedEnum):
         MESSAGE_CREATE = discord.Message
         MESSAGE_SEND = DiscordOutboundPayload
+        RESEARCH_COMMAND = ResearchCommandInvocation
+        INTERACTION_REPLY = InteractionReplyPayload
 
-    def __init__(self, backing_item: BackingItem) -> None:
+    OutboundPayload = DiscordOutboundPayload
+
+    def __init__(self, backing_item: BackingItem):
         self.__backing_item = backing_item
 
+        # channel_id is cached here alongside timestamp because, like
+        # timestamp, it's read unconditionally on every event (routing/
+        # session lookup happens before any payload content is touched) -
+        # unlike the rest of Data, which is only read when actually needed.
         match backing_item:
             case self.BackingItem(
                 case=self.BackingItem.MESSAGE_CREATE, item=message
             ):
-                self.__id = str(message.id)
                 self.__timestamp = message.created_at
-            case self.BackingItem(case=self.BackingItem.MESSAGE_SEND):
+                self.__channel_id = message.channel.id
+            case self.BackingItem(
+                case=self.BackingItem.RESEARCH_COMMAND, item=invocation
+            ):
+                self.__timestamp = invocation.interaction.created_at
+                self.__channel_id = invocation.interaction.channel_id
+            case self.BackingItem(
+                case=self.BackingItem.MESSAGE_SEND, item=payload
+            ):
                 # No real Discord id/timestamp exists yet for an outbound
                 # event before it's sent; these are local, provisional
                 # values.
-                self.__id = str(uuid4())
                 self.__timestamp = datetime.now(timezone.utc)
+                self.__channel_id = payload.channel_id
+            case self.BackingItem(
+                case=self.BackingItem.INTERACTION_REPLY, item=payload
+            ):
+                self.__timestamp = datetime.now(timezone.utc)
+                self.__channel_id = payload.interaction.channel_id
             case _:
                 raise ValueError(f"Unhandled backing item: {backing_item}")
 
@@ -61,7 +86,7 @@ class DiscordEvent(Event[DiscordEventData]):
         return self.__backing_item
 
     @property
-    def kind(self) -> str:
+    def type(self) -> str:
         return self.__backing_item.case.name
 
     @property
@@ -69,8 +94,8 @@ class DiscordEvent(Event[DiscordEventData]):
         return self.__timestamp
 
     @property
-    def id(self) -> str:
-        return self.__id
+    def channel_id(self) -> int:
+        return self.__channel_id
 
     @property
     def data(self) -> Data:
@@ -81,11 +106,9 @@ class DiscordEvent(Event[DiscordEventData]):
                 return self.Data(
                     text=message.content,
                     attachment_urls=[a.url for a in message.attachments],
-                    channel_id=str(message.channel.id),
-                    channel_name=getattr(message.channel, "name", None),
-                    author_id=str(message.author.id),
+                    author_id=message.author.id,
                     author_name=message.author.display_name,
-                    guild_id=str(message.guild.id) if message.guild else None,
+                    guild_id=message.guild.id if message.guild else None,
                 )
             case self.BackingItem(
                 case=self.BackingItem.MESSAGE_SEND, item=payload
@@ -93,8 +116,28 @@ class DiscordEvent(Event[DiscordEventData]):
                 return self.Data(
                     text=payload.text,
                     attachment_urls=[],
-                    channel_id=payload.channel_id,
-                    channel_name=None,
+                    author_id=None,
+                    author_name=None,
+                    guild_id=None,
+                )
+            case self.BackingItem(
+                case=self.BackingItem.RESEARCH_COMMAND, item=invocation
+            ):
+                interaction = invocation.interaction
+                return self.Data(
+                    text="",
+                    attachment_urls=[],
+                    author_id=interaction.user.id,
+                    author_name=interaction.user.display_name,
+                    guild_id=interaction.guild_id or None,
+                    query=invocation.query,
+                )
+            case self.BackingItem(
+                case=self.BackingItem.INTERACTION_REPLY, item=payload
+            ):
+                return self.Data(
+                    text=payload.text,
+                    attachment_urls=[],
                     author_id=None,
                     author_name=None,
                     guild_id=None,

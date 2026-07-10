@@ -7,12 +7,13 @@ import asyncio
 from typing import AsyncIterator, Self
 
 import discord
+from discord import app_commands
 from discord.ext import commands
 
 from prawn.primitives import EventSource
 from prawn.protocols import Connectable
 
-from .DiscordEvent import DiscordEvent
+from .DiscordEvent import DiscordEvent, ResearchCommandInvocation
 
 
 class DiscordEventSource(EventSource[DiscordEvent], Connectable):
@@ -21,10 +22,16 @@ class DiscordEventSource(EventSource[DiscordEvent], Connectable):
         bot_token: str,
         *,
         intents: discord.Intents | None = None,
-        name: str = "PrawnAssistant",
+        name: str = "PrawnAI",
+        guild_id: int | None = None,
     ) -> None:
         self._bot_token = bot_token
         self._name = name
+        # A guild-scoped sync propagates instantly (good for dev); a global
+        # sync (guild_id=None) propagates to every guild but can take up to
+        # ~1hr to show up.
+        self._guild = discord.Object(id=guild_id) if guild_id else None
+        self._synced = False
 
         # must be enabled in the developer portal as well
         # required to receive message events
@@ -84,9 +91,7 @@ class DiscordEventSource(EventSource[DiscordEvent], Connectable):
 
         return drain_queue()
 
-    async def send_outbound_event(
-        self, outbound_event: DiscordEvent
-    ) -> None:
+    async def send_outbound_event(self, outbound_event: DiscordEvent) -> None:
         match outbound_event._backing_item:
             case DiscordEvent.BackingItem(
                 case=DiscordEvent.BackingItem.MESSAGE_SEND, item=payload
@@ -99,15 +104,19 @@ class DiscordEventSource(EventSource[DiscordEvent], Connectable):
 
                 if payload.reply_to_message_id is not None:
                     reference = await channel.fetch_message(
-                        int(payload.reply_to_message_id)
+                        payload.reply_to_message_id
                     )
                     await reference.reply(payload.text)
                 else:
                     await channel.send(payload.text)
+            case DiscordEvent.BackingItem(
+                case=DiscordEvent.BackingItem.INTERACTION_REPLY, item=payload
+            ):
+                await payload.interaction.followup.send(payload.text)
             case _:
                 raise ValueError(
-                    f"send_outbound_event only supports MESSAGE_SEND events, "
-                    f"got {outbound_event.kind}"
+                    f"send_outbound_event only supports MESSAGE_SEND and "
+                    f"INTERACTION_REPLY events, got {outbound_event.type}"
                 )
             
     def _register_handlers(self) -> None:
@@ -125,6 +134,30 @@ class DiscordEventSource(EventSource[DiscordEvent], Connectable):
             )
             await self._queue.put(event)
 
+        @self._bot.tree.command(
+            name="research", description="Research a topic"
+        )
+        @app_commands.describe(query="What to research")
+        async def research(
+            interaction: discord.Interaction, query: str
+        ) -> None:
+            # LLM turns routinely exceed Discord's ~3s ack window, so defer
+            # immediately and reply later via the followup webhook instead.
+            await interaction.response.defer()
+            event = DiscordEvent(
+                DiscordEvent.BackingItem.RESEARCH_COMMAND(
+                    ResearchCommandInvocation(
+                        interaction=interaction, query=query
+                    )
+                )
+            )
+            await self._queue.put(event)
+
         @self._bot.event
         async def on_ready() -> None:
+            # on_ready can fire again on reconnect; tree.sync() is
+            # rate-limited, so only do it once per process.
+            if not self._synced:
+                await self._bot.tree.sync(guild=self._guild)
+                self._synced = True
             print(f"[{self._name}] connected as {self._bot.user}")

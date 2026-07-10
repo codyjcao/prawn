@@ -1,7 +1,10 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import discord
 
@@ -44,13 +47,13 @@ class StubLanguageModel:
         return [item], None
 
 
-def make_discord_message(content="!ping", guild_id=333):
+def make_discord_message(content="!ping", guild_id=333, channel_id=111):
     msg = MagicMock(spec=discord.Message)
     msg.id = 123456789
     msg.content = content
     msg.created_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
     msg.attachments = []
-    msg.channel.id = 111
+    msg.channel.id = channel_id
     msg.channel.name = "general"
     msg.author.id = 222
     msg.author.display_name = "Codes"
@@ -61,3 +64,17 @@ def make_discord_message(content="!ping", guild_id=333):
     else:
         msg.guild = None
     return msg
+
+
+def make_discord_interaction(channel_id=111, guild_id=333):
+    interaction = MagicMock(spec=discord.Interaction)
+    interaction.id = 987654321
+    interaction.created_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    interaction.channel_id = channel_id
+    interaction.channel.name = "general"
+    interaction.user.id = 222
+    interaction.user.display_name = "Codes"
+    interaction.guild_id = guild_id
+    interaction.response.defer = AsyncMock()
+    interaction.followup.send = AsyncMock()
+    return interaction

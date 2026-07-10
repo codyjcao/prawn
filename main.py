@@ -7,6 +7,7 @@ from prawn.primitives import (
     ConcreteLanguageModelPrimitives,
     LanguageModelType
 )
+from prawn.discord import DiscordEvent
 from prawn.discord.DiscordEventSource import DiscordEventSource
 from prawn.discord.DiscordEventHandler import DiscordEventHandler
 from prawn.managers.EventManager import EventManager
@@ -23,8 +24,12 @@ async def main() -> None:
     handler = DiscordEventHandler(language_model)
 
     async with DiscordEventSource(bot_token=bot_token) as source:
-        manager = EventManager(handler=handler, source=source)
-        await manager.run_events()
+        manager = EventManager[DiscordEvent](
+            handler=handler,
+            source=source,
+            partition_key=lambda event: event.channel_id,
+        )
+        await manager.run_events_partitioned()
 
 
 if __name__ == "__main__":

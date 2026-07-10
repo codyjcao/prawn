@@ -1,3 +1,7 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+
+import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
 from prawn.managers.EventManager import EventManager
@@ -14,7 +18,7 @@ def make_inbound():
 def make_outbound():
     return DiscordEvent(
         DiscordEvent.BackingItem.MESSAGE_SEND(
-            DiscordOutboundPayload(channel_id="111", text="response")
+            DiscordOutboundPayload(channel_id=111, text="response")
         )
     )
 
@@ -58,3 +62,109 @@ async def test_run_events_skips_none_response():
 
 async def _one_event(event):
     yield event
+
+
+async def _events(*events):
+    for event in events:
+        yield event
+
+
+async def test_partitioned_dispatch_allows_concurrent_partitions():
+    order = []
+    a_started = asyncio.Event()
+    release_a = asyncio.Event()
+    b_done = asyncio.Event()
+
+    async def handle(event):
+        key = event.channel_id
+        if key == 111:
+            order.append("a-start")
+            a_started.set()
+            await release_a.wait()
+            order.append("a-end")
+        else:
+            order.append("b-start")
+            order.append("b-end")
+            b_done.set()
+        return None
+
+    handler = MagicMock()
+    handler.handle = AsyncMock(side_effect=handle)
+
+    source = MagicMock()
+    source.send_outbound_event = AsyncMock()
+    event_a = DiscordEvent(
+        DiscordEvent.BackingItem.MESSAGE_CREATE(
+            make_discord_message(channel_id=111)
+        )
+    )
+    event_b = DiscordEvent(
+        DiscordEvent.BackingItem.MESSAGE_CREATE(
+            make_discord_message(channel_id=222)
+        )
+    )
+    source.events = lambda: _events(event_a, event_b)
+
+    manager = EventManager[DiscordEvent](
+        handler=handler, source=source, partition_key=lambda e: e.channel_id
+    )
+
+    await manager.run_events_partitioned()
+    await asyncio.wait_for(a_started.wait(), timeout=1)
+    # partition B's worker must be able to finish while A is still blocked
+    await asyncio.wait_for(b_done.wait(), timeout=1)
+
+    release_a.set()
+    await asyncio.sleep(0)
+    await manager.stop()
+
+    assert order == ["a-start", "b-start", "b-end", "a-end"]
+
+
+async def test_partitioned_dispatch_serializes_same_partition():
+    order = []
+    first_started = asyncio.Event()
+    release_first = asyncio.Event()
+
+    async def handle(event):
+        if event.data.text == "first":
+            order.append("first-start")
+            first_started.set()
+            await release_first.wait()
+            order.append("first-end")
+        else:
+            order.append("second-start")
+            order.append("second-end")
+        return None
+
+    handler = MagicMock()
+    handler.handle = AsyncMock(side_effect=handle)
+
+    source = MagicMock()
+    source.send_outbound_event = AsyncMock()
+    event_first = DiscordEvent(
+        DiscordEvent.BackingItem.MESSAGE_CREATE(
+            make_discord_message(content="first", channel_id=111)
+        )
+    )
+    event_second = DiscordEvent(
+        DiscordEvent.BackingItem.MESSAGE_CREATE(
+            make_discord_message(content="second", channel_id=111)
+        )
+    )
+    source.events = lambda: _events(event_first, event_second)
+
+    manager = EventManager[DiscordEvent](
+        handler=handler, source=source, partition_key=lambda e: e.channel_id
+    )
+
+    await manager.run_events_partitioned()
+    await asyncio.wait_for(first_started.wait(), timeout=1)
+    # second must not have started yet - it shares a partition with first
+    assert order == ["first-start"]
+
+    release_first.set()
+    await asyncio.sleep(0)
+    await manager.stop()
+
+    assert order == ["first-start", "first-end", "second-start", "second-end"]

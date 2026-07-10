@@ -1,10 +1,20 @@
-from prawn.discord.DiscordEvent import DiscordEvent, DiscordOutboundPayload
-from tests.conftest import make_discord_message
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+
+from prawn.discord.DiscordEvent import (
+    DiscordEvent,
+    DiscordOutboundPayload,
+    InteractionReplyPayload,
+    ResearchCommandInvocation,
+)
+from tests.conftest import make_discord_interaction, make_discord_message
 
 
-def test_message_create_kind():
-    event = DiscordEvent(DiscordEvent.BackingItem.MESSAGE_CREATE(make_discord_message()))
-    assert event.kind == "MESSAGE_CREATE"
+def test_message_create_type():
+    event = DiscordEvent(
+        DiscordEvent.BackingItem.MESSAGE_CREATE(make_discord_message())
+    )
+    assert event.type == "MESSAGE_CREATE"
 
 
 def test_message_create_data():
@@ -12,17 +22,16 @@ def test_message_create_data():
     event = DiscordEvent(DiscordEvent.BackingItem.MESSAGE_CREATE(msg))
     data = event.data
     assert data.text == "!ping"
-    assert data.channel_id == "111"
-    assert data.channel_name == "general"
-    assert data.author_id == "222"
+    assert data.author_id == 222
     assert data.author_name == "Codes"
-    assert data.guild_id == "333"
+    assert data.guild_id == 333
     assert data.attachment_urls == []
 
 
-def test_message_create_id():
-    event = DiscordEvent(DiscordEvent.BackingItem.MESSAGE_CREATE(make_discord_message()))
-    assert event.id == "123456789"
+def test_message_create_channel_id():
+    msg = make_discord_message(content="!ping")
+    event = DiscordEvent(DiscordEvent.BackingItem.MESSAGE_CREATE(msg))
+    assert event.channel_id == 111
 
 
 def test_message_create_no_guild():
@@ -31,19 +40,88 @@ def test_message_create_no_guild():
     assert event.data.guild_id is None
 
 
-def test_message_send_kind():
-    payload = DiscordOutboundPayload(channel_id="111", text="hello")
+def test_message_send_type():
+    payload = DiscordOutboundPayload(channel_id=111, text="hello")
     event = DiscordEvent(DiscordEvent.BackingItem.MESSAGE_SEND(payload))
-    assert event.kind == "MESSAGE_SEND"
+    assert event.type == "MESSAGE_SEND"
 
 
 def test_message_send_data():
-    payload = DiscordOutboundPayload(channel_id="111", text="hello")
+    payload = DiscordOutboundPayload(channel_id=111, text="hello")
     event = DiscordEvent(DiscordEvent.BackingItem.MESSAGE_SEND(payload))
     data = event.data
     assert data.text == "hello"
-    assert data.channel_id == "111"
-    assert data.channel_name is None
     assert data.author_id is None
     assert data.author_name is None
     assert data.attachment_urls == []
+
+
+def test_message_send_channel_id():
+    payload = DiscordOutboundPayload(channel_id=111, text="hello")
+    event = DiscordEvent(DiscordEvent.BackingItem.MESSAGE_SEND(payload))
+    assert event.channel_id == 111
+
+
+def test_research_command_type():
+    interaction = make_discord_interaction()
+    event = DiscordEvent(
+        DiscordEvent.BackingItem.RESEARCH_COMMAND(
+            ResearchCommandInvocation(interaction=interaction, query="shrimp")
+        )
+    )
+    assert event.type == "RESEARCH_COMMAND"
+
+
+def test_research_command_data():
+    interaction = make_discord_interaction()
+    event = DiscordEvent(
+        DiscordEvent.BackingItem.RESEARCH_COMMAND(
+            ResearchCommandInvocation(interaction=interaction, query="shrimp")
+        )
+    )
+    data = event.data
+    assert data.query == "shrimp"
+    assert data.author_id == 222
+    assert data.author_name == "Codes"
+    assert data.guild_id == 333
+
+
+def test_research_command_channel_id():
+    interaction = make_discord_interaction()
+    event = DiscordEvent(
+        DiscordEvent.BackingItem.RESEARCH_COMMAND(
+            ResearchCommandInvocation(interaction=interaction, query="shrimp")
+        )
+    )
+    assert event.channel_id == 111
+
+
+def test_interaction_reply_type():
+    interaction = make_discord_interaction()
+    event = DiscordEvent(
+        DiscordEvent.BackingItem.INTERACTION_REPLY(
+            InteractionReplyPayload(interaction=interaction, text="hello")
+        )
+    )
+    assert event.type == "INTERACTION_REPLY"
+
+
+def test_interaction_reply_data():
+    interaction = make_discord_interaction()
+    event = DiscordEvent(
+        DiscordEvent.BackingItem.INTERACTION_REPLY(
+            InteractionReplyPayload(interaction=interaction, text="hello")
+        )
+    )
+    data = event.data
+    assert data.text == "hello"
+
+
+def test_interaction_reply_channel_id():
+    interaction = make_discord_interaction()
+    event = DiscordEvent(
+        DiscordEvent.BackingItem.INTERACTION_REPLY(
+            InteractionReplyPayload(interaction=interaction, text="hello")
+        )
+    )
+    assert event.channel_id == 111
