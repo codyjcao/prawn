@@ -1,22 +1,19 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from typing import Protocol, AsyncIterator
+from typing import Protocol, AsyncIterator, Any
 from datetime import datetime
 
 
-class Event[DataType](Protocol):
+class Event(Protocol):
     @property
-    def kind(self) -> str: ...
+    def type(self) -> str: ...
 
     @property
     def timestamp(self) -> datetime: ...
 
     @property
-    def data(self) -> DataType: ...
-
-    @property
-    def id(self) -> str: ...
+    def data(self) -> Any: ...
 
 
 class EventSource[TypedEvent: Event](Protocol):
