@@ -1,4 +1,5 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from .StubResearchTool import *
+from .StubResearch import *
+from .FetchMessageHistory import *

@@ -25,6 +25,11 @@ class ResearchCommandInvocation(NamedTuple):
     query: str
 
 
+class SummarizeCommandInvocation(NamedTuple):
+    interaction: discord.Interaction
+    timeframe: str | None
+
+
 class InteractionReplyPayload(NamedTuple):
     interaction: discord.Interaction
     text: str
@@ -32,17 +37,22 @@ class InteractionReplyPayload(NamedTuple):
 
 class DiscordEvent(Event):
     class Data(NamedTuple):
-        text: str
+        class Content(TaggedEnum):
+            TEXT = str
+            QUERY = str
+            TIMEFRAME = str | None
+        
+        content: Content
         attachment_urls: list[str]
         author_id: int | None
         author_name: str | None
         guild_id: int | None
-        query: str | None = None
 
     class BackingItem(TaggedEnum):
         MESSAGE_CREATE = discord.Message
         MESSAGE_SEND = DiscordOutboundPayload
         RESEARCH_COMMAND = ResearchCommandInvocation
+        SUMMARIZE_COMMAND = SummarizeCommandInvocation
         INTERACTION_REPLY = InteractionReplyPayload
 
     OutboundPayload = DiscordOutboundPayload
@@ -62,6 +72,11 @@ class DiscordEvent(Event):
                 self.__channel_id = message.channel.id
             case self.BackingItem(
                 case=self.BackingItem.RESEARCH_COMMAND, item=invocation
+            ):
+                self.__timestamp = invocation.interaction.created_at
+                self.__channel_id = invocation.interaction.channel_id
+            case self.BackingItem(
+                case=self.BackingItem.SUMMARIZE_COMMAND, item=invocation
             ):
                 self.__timestamp = invocation.interaction.created_at
                 self.__channel_id = invocation.interaction.channel_id
@@ -104,7 +119,7 @@ class DiscordEvent(Event):
                 case=self.BackingItem.MESSAGE_CREATE, item=message
             ):
                 return self.Data(
-                    text=message.content,
+                    content=self.Data.Content.TEXT(message.content),
                     attachment_urls=[a.url for a in message.attachments],
                     author_id=message.author.id,
                     author_name=message.author.display_name,
@@ -114,7 +129,7 @@ class DiscordEvent(Event):
                 case=self.BackingItem.MESSAGE_SEND, item=payload
             ):
                 return self.Data(
-                    text=payload.text,
+                    content=self.Data.Content.TEXT(payload.text),
                     attachment_urls=[],
                     author_id=None,
                     author_name=None,
@@ -125,18 +140,28 @@ class DiscordEvent(Event):
             ):
                 interaction = invocation.interaction
                 return self.Data(
-                    text="",
+                    content=self.Data.Content.QUERY(invocation.query),
                     attachment_urls=[],
                     author_id=interaction.user.id,
                     author_name=interaction.user.display_name,
                     guild_id=interaction.guild_id or None,
-                    query=invocation.query,
+                )
+            case self.BackingItem(
+                case=self.BackingItem.SUMMARIZE_COMMAND, item=invocation
+            ):
+                interaction = invocation.interaction
+                return self.Data(
+                    content=self.Data.Content.TIMEFRAME(invocation.timeframe),
+                    attachment_urls=[],
+                    author_id=interaction.user.id,
+                    author_name=interaction.user.display_name,
+                    guild_id=interaction.guild_id or None,
                 )
             case self.BackingItem(
                 case=self.BackingItem.INTERACTION_REPLY, item=payload
             ):
                 return self.Data(
-                    text=payload.text,
+                    content=self.Data.Content.TEXT(payload.text),
                     attachment_urls=[],
                     author_id=None,
                     author_name=None,

@@ -4,7 +4,7 @@
 from prawn.primitives import LanguageModel, EventHandler
 from prawn.sessions import LanguageModelSession
 
-from .tools import StubResearchTool
+from .tools import StubResearchTool, FetchMessageHistoryTool
 from .DiscordEvent import (
     DiscordEvent,
     DiscordOutboundPayload,
@@ -42,6 +42,8 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
                 return await self.__handle_message_create(event)
             case event.BackingItem.RESEARCH_COMMAND:
                 return await self.__handle_research_command(event)
+            case event.BackingItem.SUMMARIZE_COMMAND:
+                return await self.__handle_summarize_command(event)
             case _:
                 # log
                 return None
@@ -53,7 +55,15 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
         data = event.data
         session = self.__session_for_channel(event.channel_id)
         speaker = data.author_name or data.author_id or "`NO AUTHOR`"
-        await session.input(f"[{speaker}] {data.text}")
+        match data.content:
+            case DiscordEvent.Data.Content(
+                case=DiscordEvent.Data.Content.TEXT, item=text
+            ):
+                await session.input(f"[{speaker}] {text}")
+            case _:
+                raise ValueError(
+                    f"Content is of wrong type: {data.content.case.name}"
+                )
         response_text = await session.respond()
 
         message = event._backing_item.item
@@ -74,10 +84,80 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
         data = event.data
         session = self.__session_for_channel(event.channel_id)
         speaker = data.author_name or data.author_id or "`NO AUTHOR`"
-        await session.input(f"[{speaker}] {data.query}")
+        match data.content:
+            case DiscordEvent.Data.Content(
+                case=DiscordEvent.Data.Content.QUERY, item=query
+            ):
+                await session.input(f"[{speaker}] {query}")
+            case _:
+                raise ValueError(
+                    f"Content is of wrong type: {data.content.case.name}"
+                )
         response_text = await session.respond(tools=[self.STUB_RESEARCH_TOOL])
 
         interaction = event._backing_item.item.interaction
+        return DiscordEvent(
+            DiscordEvent.BackingItem.INTERACTION_REPLY(
+                InteractionReplyPayload(
+                    interaction=interaction, text=response_text
+                )
+            )
+        )
+
+    async def __handle_summarize_command(
+        self,
+        event: DiscordEvent,
+    ) -> DiscordEvent:
+        interaction = event._backing_item.item.interaction
+
+        # discord.py can hand back a None channel at runtime (only
+        # populated if resolvable from cache/payload) - guard before any
+        # LLM/tool work.
+        if interaction.channel is None:
+            return DiscordEvent(
+                DiscordEvent.BackingItem.INTERACTION_REPLY(
+                    InteractionReplyPayload(
+                        interaction=interaction,
+                        text=(
+                            "Couldn't find this channel's history to "
+                            "summarize."
+                        ),
+                    )
+                )
+            )
+
+        data = event.data
+        session = self.__session_for_channel(event.channel_id)
+        speaker = data.author_name or data.author_id or "`NO AUTHOR`"
+        # Constructed per-invocation, not a shared singleton like
+        # STUB_RESEARCH_TOOL, since each invocation has a different
+        # channel.
+        match data.content:
+            case DiscordEvent.Data.Content(
+                case=DiscordEvent.Data.Content.TIMEFRAME,
+                item=timeframe
+            ):
+                pass
+            case _:
+                raise ValueError(
+                    f"Content is of wrong type: {data.content.case.name}"
+                )
+
+        history_tool = FetchMessageHistoryTool(channel=interaction.channel)
+        timeframe = timeframe or (
+            "not specified - use your judgment, default to the last "
+            "hour or so"
+        )
+
+        await session.input(
+            f"[{speaker}] Summarize recent activity in this channel. "
+            f"Requested timeframe: {timeframe}. Call fetch_message_history "
+            "with a duration/unit matching that timeframe, then summarize "
+            "the messages: main topics, decisions, and any open "
+            "questions. Keep it short."
+        )
+        response_text = await session.respond(tools=[history_tool])
+
         return DiscordEvent(
             DiscordEvent.BackingItem.INTERACTION_REPLY(
                 InteractionReplyPayload(

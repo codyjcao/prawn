@@ -127,7 +127,7 @@ async def test_partitioned_dispatch_serializes_same_partition():
     release_first = asyncio.Event()
 
     async def handle(event):
-        if event.data.text == "first":
+        if event.data.content.item == "first":
             order.append("first-start")
             first_started.set()
             await release_first.wait()

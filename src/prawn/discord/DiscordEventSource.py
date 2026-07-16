@@ -13,7 +13,11 @@ from discord.ext import commands
 from prawn.primitives import EventSource
 from prawn.protocols import Connectable
 
-from .DiscordEvent import DiscordEvent, ResearchCommandInvocation
+from .DiscordEvent import (
+    DiscordEvent,
+    ResearchCommandInvocation,
+    SummarizeCommandInvocation,
+)
 
 
 class DiscordEventSource(EventSource[DiscordEvent], Connectable):
@@ -148,6 +152,29 @@ class DiscordEventSource(EventSource[DiscordEvent], Connectable):
                 DiscordEvent.BackingItem.RESEARCH_COMMAND(
                     ResearchCommandInvocation(
                         interaction=interaction, query=query
+                    )
+                )
+            )
+            await self._queue.put(event)
+
+        @self._bot.tree.command(
+            name="summarize", description="Summarize recent channel activity"
+        )
+        @app_commands.describe(
+            timeframe=(
+                "How far back to look, e.g. '2 hours' or '10m' (optional)"
+            )
+        )
+        async def summarize(
+            interaction: discord.Interaction, timeframe: str | None = None
+        ) -> None:
+            # LLM turn (tool call + summary) routinely exceeds Discord's
+            # ~3s ack window, so defer immediately, same as /research.
+            await interaction.response.defer()
+            event = DiscordEvent(
+                DiscordEvent.BackingItem.SUMMARIZE_COMMAND(
+                    SummarizeCommandInvocation(
+                        interaction=interaction, timeframe=timeframe
                     )
                 )
             )
