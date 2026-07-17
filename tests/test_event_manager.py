@@ -5,20 +5,32 @@ import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
 from prawn.managers.EventManager import EventManager
-from prawn.discord import DiscordEvent, DiscordOutboundPayload
-from tests.conftest import make_discord_message
+from prawn.discord.DiscordEvent import (
+    AskCommandInvocation,
+    DiscordEvent,
+    InteractionReplyPayload,
+)
+from tests.conftest import make_discord_interaction
 
 
-def make_inbound():
+def make_inbound(channel_id=111, question="hi"):
     return DiscordEvent(
-        DiscordEvent.BackingItem.MESSAGE_CREATE(make_discord_message())
+        DiscordEvent.BackingItem.ASK_COMMAND(
+            AskCommandInvocation(
+                interaction=make_discord_interaction(channel_id=channel_id),
+                content=AskCommandInvocation.Content(question=question),
+            )
+        )
     )
 
 
 def make_outbound():
     return DiscordEvent(
-        DiscordEvent.BackingItem.MESSAGE_SEND(
-            DiscordOutboundPayload(channel_id=111, text="response")
+        DiscordEvent.BackingItem.INTERACTION_REPLY(
+            InteractionReplyPayload(
+                interaction=make_discord_interaction(),
+                content=InteractionReplyPayload.Content(text="response"),
+            )
         )
     )
 
@@ -93,16 +105,8 @@ async def test_partitioned_dispatch_allows_concurrent_partitions():
 
     source = MagicMock()
     source.send_outbound_event = AsyncMock()
-    event_a = DiscordEvent(
-        DiscordEvent.BackingItem.MESSAGE_CREATE(
-            make_discord_message(channel_id=111)
-        )
-    )
-    event_b = DiscordEvent(
-        DiscordEvent.BackingItem.MESSAGE_CREATE(
-            make_discord_message(channel_id=222)
-        )
-    )
+    event_a = make_inbound(channel_id=111)
+    event_b = make_inbound(channel_id=222)
     source.events = lambda: _events(event_a, event_b)
 
     manager = EventManager[DiscordEvent](
@@ -127,7 +131,7 @@ async def test_partitioned_dispatch_serializes_same_partition():
     release_first = asyncio.Event()
 
     async def handle(event):
-        if event.data.content.item == "first":
+        if event.data.content.item.question == "first":
             order.append("first-start")
             first_started.set()
             await release_first.wait()
@@ -142,16 +146,8 @@ async def test_partitioned_dispatch_serializes_same_partition():
 
     source = MagicMock()
     source.send_outbound_event = AsyncMock()
-    event_first = DiscordEvent(
-        DiscordEvent.BackingItem.MESSAGE_CREATE(
-            make_discord_message(content="first", channel_id=111)
-        )
-    )
-    event_second = DiscordEvent(
-        DiscordEvent.BackingItem.MESSAGE_CREATE(
-            make_discord_message(content="second", channel_id=111)
-        )
-    )
+    event_first = make_inbound(channel_id=111, question="first")
+    event_second = make_inbound(channel_id=111, question="second")
     source.events = lambda: _events(event_first, event_second)
 
     manager = EventManager[DiscordEvent](

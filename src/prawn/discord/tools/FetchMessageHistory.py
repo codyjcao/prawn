@@ -20,10 +20,9 @@ class TimeUnit(str, Enum):
 
 
 class FetchMessageHistoryTool(LanguageModel.Tool):
-    # Unlike StubResearchTool, this needs a live channel reference to call
-    # .history() on, so it's constructed per-invocation with the
-    # interaction's channel rather than being a shared, parameterless
-    # singleton.
+    # Needs a live channel reference to call .history() on, so it's
+    # constructed per-invocation with the interaction's channel rather
+    # than being a shared, parameterless singleton.
     def __init__(self, channel: discord.abc.Messageable):
         self.__channel = channel
 
@@ -69,7 +68,6 @@ class FetchMessageHistoryTool(LanguageModel.Tool):
             async for message in self.__channel.history(
                 after=after, oldest_first=True, limit=MAX_MESSAGES
             )
-            if not message.author.bot
         ]
 
         if not messages:

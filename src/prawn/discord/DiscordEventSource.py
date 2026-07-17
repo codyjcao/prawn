@@ -13,10 +13,11 @@ from discord.ext import commands
 from prawn.primitives import EventSource
 from prawn.protocols import Connectable
 
-from .DiscordEvent import (
-    DiscordEvent,
-    ResearchCommandInvocation,
-    SummarizeCommandInvocation,
+from .DiscordEvent import DiscordEvent
+
+from .commands import (
+    summarize as _summarize,
+    ask as _ask,
 )
 
 
@@ -37,10 +38,7 @@ class DiscordEventSource(EventSource[DiscordEvent], Connectable):
         self._guild = discord.Object(id=guild_id) if guild_id else None
         self._synced = False
 
-        # must be enabled in the developer portal as well
-        # required to receive message events
         intents = intents or discord.Intents.default()
-        intents.message_content = True
 
         self._bot = commands.Bot(command_prefix="!", intents=intents)
         self._queue: asyncio.Queue[DiscordEvent] = asyncio.Queue()
@@ -98,65 +96,16 @@ class DiscordEventSource(EventSource[DiscordEvent], Connectable):
     async def send_outbound_event(self, outbound_event: DiscordEvent) -> None:
         match outbound_event._backing_item:
             case DiscordEvent.BackingItem(
-                case=DiscordEvent.BackingItem.MESSAGE_SEND, item=payload
-            ):
-                channel = self._bot.get_channel(int(payload.channel_id))
-                if channel is None:
-                    channel = await self._bot.fetch_channel(
-                        int(payload.channel_id)
-                    )
-
-                if payload.reply_to_message_id is not None:
-                    reference = await channel.fetch_message(
-                        payload.reply_to_message_id
-                    )
-                    await reference.reply(payload.text)
-                else:
-                    await channel.send(payload.text)
-            case DiscordEvent.BackingItem(
                 case=DiscordEvent.BackingItem.INTERACTION_REPLY, item=payload
             ):
-                await payload.interaction.followup.send(payload.text)
+                await payload.interaction.followup.send(payload.content.text)
             case _:
                 raise ValueError(
-                    f"send_outbound_event only supports MESSAGE_SEND and "
-                    f"INTERACTION_REPLY events, got {outbound_event.type}"
+                    f"send_outbound_event only supports INTERACTION_REPLY "
+                    f"events, got {outbound_event.type}"
                 )
-            
+
     def _register_handlers(self) -> None:
-        @self._bot.event
-        async def on_message(message: discord.Message) -> None:
-            if message.author.bot:
-                return
-            if message.guild is None:
-                return
-            if not message.content.startswith("!prawn "):
-                return
-
-            event = DiscordEvent(
-                DiscordEvent.BackingItem.MESSAGE_CREATE(message)
-            )
-            await self._queue.put(event)
-
-        @self._bot.tree.command(
-            name="research", description="Research a topic"
-        )
-        @app_commands.describe(query="What to research")
-        async def research(
-            interaction: discord.Interaction, query: str
-        ) -> None:
-            # LLM turns routinely exceed Discord's ~3s ack window, so defer
-            # immediately and reply later via the followup webhook instead.
-            await interaction.response.defer()
-            event = DiscordEvent(
-                DiscordEvent.BackingItem.RESEARCH_COMMAND(
-                    ResearchCommandInvocation(
-                        interaction=interaction, query=query
-                    )
-                )
-            )
-            await self._queue.put(event)
-
         @self._bot.tree.command(
             name="summarize", description="Summarize recent channel activity"
         )
@@ -168,17 +117,16 @@ class DiscordEventSource(EventSource[DiscordEvent], Connectable):
         async def summarize(
             interaction: discord.Interaction, timeframe: str | None = None
         ) -> None:
-            # LLM turn (tool call + summary) routinely exceeds Discord's
-            # ~3s ack window, so defer immediately, same as /research.
-            await interaction.response.defer()
-            event = DiscordEvent(
-                DiscordEvent.BackingItem.SUMMARIZE_COMMAND(
-                    SummarizeCommandInvocation(
-                        interaction=interaction, timeframe=timeframe
-                    )
-                )
+            await _summarize(interaction, timeframe, self._queue)
+
+        @self._bot.tree.command(
+                name="ask", description="Ask the bot something"
             )
-            await self._queue.put(event)
+        @app_commands.describe(question="What to ask")
+        async def ask(
+            interaction: discord.Interaction, question: str
+        ) -> None:
+            await _ask(interaction, question, self._queue)
 
         @self._bot.event
         async def on_ready() -> None:

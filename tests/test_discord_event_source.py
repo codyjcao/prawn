@@ -11,7 +11,10 @@ async def test_send_outbound_event_replies_via_interaction_followup():
     interaction = make_discord_interaction()
     event = DiscordEvent(
         DiscordEvent.BackingItem.INTERACTION_REPLY(
-            InteractionReplyPayload(interaction=interaction, text="hello")
+            InteractionReplyPayload(
+                interaction=interaction,
+                content=InteractionReplyPayload.Content(text="hello"),
+            )
         )
     )
 
