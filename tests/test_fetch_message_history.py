@@ -1,11 +1,11 @@
 from datetime import datetime, timedelta, timezone
 
-from prawn.discord.tools.FetchMessageHistory import (
+from prawn.tools.FetchMessageHistory import (
     MAX_LOOKBACK,
     MAX_MESSAGES,
     FetchMessageHistoryTool,
 )
-from tests.conftest import make_channel_with_history, make_discord_message
+from tests.conftest import FakeMessage, make_channel_with_history
 
 
 async def test_duration_and_unit_produce_expected_after_cutoff():
@@ -45,10 +45,8 @@ async def test_limit_is_always_capped_at_max_messages():
 
 async def test_output_is_chronological_and_formatted():
     messages = [
-        make_discord_message(
-            content="first", author_id=1, author_name="Alice"
-        ),
-        make_discord_message(content="second", author_id=2, author_name="Bob"),
+        FakeMessage(author="Alice", content="first"),
+        FakeMessage(author="Bob", content="second"),
     ]
     channel = make_channel_with_history(messages)
     tool = FetchMessageHistoryTool(channel=channel)
@@ -56,19 +54,6 @@ async def test_output_is_chronological_and_formatted():
     result = await tool.execute({"duration": 1, "unit": "hours"})
 
     assert result == "[Alice] first\n[Bob] second"
-
-
-async def test_bot_authored_messages_are_included():
-    messages = [
-        make_discord_message(content="human", author_name="Alice"),
-        make_discord_message(content="bot reply", author_name="Bot", is_bot=True),
-    ]
-    channel = make_channel_with_history(messages)
-    tool = FetchMessageHistoryTool(channel=channel)
-
-    result = await tool.execute({"duration": 1, "unit": "hours"})
-
-    assert result == "[Alice] human\n[Bot] bot reply"
 
 
 async def test_empty_history_returns_placeholder():

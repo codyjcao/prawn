@@ -23,3 +23,12 @@ pythonpath = ["."]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pylint.messages_control]
+disable = [
+    "missing-class-docstring",
+    "missing-function-docstring",
+    "invalid-enum-extension",
+    "protected-access",
+    "trailing-whitespace",
+]

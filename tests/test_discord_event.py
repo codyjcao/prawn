@@ -1,163 +1,99 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from prawn.discord.DiscordEvent import (
-    AskCommandInvocation,
-    DiscordEvent,
-    InteractionReplyPayload,
-    SummarizeCommandInvocation,
-)
+from datetime import datetime, timezone
+
+from prawn.discord.DiscordEvent import DiscordEvent
 from tests.conftest import make_discord_interaction
 
 
-def test_summarize_command_type():
+def test_question_event_content():
     interaction = make_discord_interaction()
     event = DiscordEvent(
-        DiscordEvent.BackingItem.SUMMARIZE_COMMAND(
-            SummarizeCommandInvocation(
-                interaction=interaction,
-                content=SummarizeCommandInvocation.Content(
-                    timeframe="a couple hours"
-                ),
-            )
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.QUESTION("what do you think?"),
     )
-    assert event.type == "SUMMARIZE_COMMAND"
+    assert event.content.kind is DiscordEvent.EventType.QUESTION
+    assert event.content.item == "what do you think?"
 
 
-def test_summarize_command_data():
+def test_question_event_timestamp_is_interaction_created_at():
     interaction = make_discord_interaction()
     event = DiscordEvent(
-        DiscordEvent.BackingItem.SUMMARIZE_COMMAND(
-            SummarizeCommandInvocation(
-                interaction=interaction,
-                content=SummarizeCommandInvocation.Content(
-                    timeframe="a couple hours"
-                ),
-            )
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.QUESTION("hi"),
     )
-    data = event.data
-    assert data.content.kind is DiscordEvent.Data.Content.SUMMARIZE
-    assert data.content.item.timeframe == "a couple hours"
-    assert data.author_id == 222
-    assert data.author_name == "Codes"
-    assert data.guild_id == 333
+    assert event.timestamp == interaction.created_at
 
 
-def test_summarize_command_no_timeframe():
+def test_summarize_timeframe_event_content():
     interaction = make_discord_interaction()
     event = DiscordEvent(
-        DiscordEvent.BackingItem.SUMMARIZE_COMMAND(
-            SummarizeCommandInvocation(
-                interaction=interaction,
-                content=SummarizeCommandInvocation.Content(timeframe=None),
-            )
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.SUMMARIZE_TIMEFRAME(
+            "a couple hours"
+        ),
     )
-    assert event.data.content.kind is DiscordEvent.Data.Content.SUMMARIZE
-    assert event.data.content.item.timeframe is None
+    assert event.content.kind is DiscordEvent.EventType.SUMMARIZE_TIMEFRAME
+    assert event.content.item == "a couple hours"
 
 
-def test_summarize_command_channel_id():
+def test_summarize_timeframe_event_allows_no_timeframe():
     interaction = make_discord_interaction()
     event = DiscordEvent(
-        DiscordEvent.BackingItem.SUMMARIZE_COMMAND(
-            SummarizeCommandInvocation(
-                interaction=interaction,
-                content=SummarizeCommandInvocation.Content(timeframe=None),
-            )
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.SUMMARIZE_TIMEFRAME(None),
     )
-    assert event.channel_id == 111
+    assert event.content.kind is DiscordEvent.EventType.SUMMARIZE_TIMEFRAME
+    assert event.content.item is None
 
 
-def test_ask_command_type():
+def test_summarize_timeframe_event_timestamp_is_interaction_created_at():
     interaction = make_discord_interaction()
     event = DiscordEvent(
-        DiscordEvent.BackingItem.ASK_COMMAND(
-            AskCommandInvocation(
-                interaction=interaction,
-                content=AskCommandInvocation.Content(
-                    question="what do you think?"
-                ),
-            )
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.SUMMARIZE_TIMEFRAME(None),
     )
-    assert event.type == "ASK_COMMAND"
+    assert event.timestamp == interaction.created_at
 
 
-def test_ask_command_data():
+def test_reply_event_content():
     interaction = make_discord_interaction()
     event = DiscordEvent(
-        DiscordEvent.BackingItem.ASK_COMMAND(
-            AskCommandInvocation(
-                interaction=interaction,
-                content=AskCommandInvocation.Content(
-                    question="what do you think?"
-                ),
-            )
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.REPLY("hello"),
     )
-    data = event.data
-    assert data.content.kind is DiscordEvent.Data.Content.ASK
-    assert data.content.item.question == "what do you think?"
-    assert data.author_id == 222
-    assert data.author_name == "Codes"
-    assert data.guild_id == 333
+    assert event.content.kind is DiscordEvent.EventType.REPLY
+    assert event.content.item == "hello"
 
 
-def test_ask_command_channel_id():
+def test_reply_event_timestamp_is_now_not_interaction_created_at():
+    interaction = make_discord_interaction()
+
+    before = datetime.now(timezone.utc)
+    event = DiscordEvent(
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.REPLY("hello"),
+    )
+    after = datetime.now(timezone.utc)
+
+    assert before <= event.timestamp <= after
+    assert event.timestamp != interaction.created_at
+
+
+def test_creator_reads_interaction_user_display_name():
     interaction = make_discord_interaction()
     event = DiscordEvent(
-        DiscordEvent.BackingItem.ASK_COMMAND(
-            AskCommandInvocation(
-                interaction=interaction,
-                content=AskCommandInvocation.Content(
-                    question="what do you think?"
-                ),
-            )
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.QUESTION("hi"),
     )
-    assert event.channel_id == 111
+    assert event.creator == "Codes"
 
 
-def test_interaction_reply_type():
+def test_creator_id_reads_interaction_user_id():
     interaction = make_discord_interaction()
     event = DiscordEvent(
-        DiscordEvent.BackingItem.INTERACTION_REPLY(
-            InteractionReplyPayload(
-                interaction=interaction,
-                content=InteractionReplyPayload.Content(text="hello"),
-            )
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.QUESTION("hi"),
     )
-    assert event.type == "INTERACTION_REPLY"
-
-
-def test_interaction_reply_data():
-    interaction = make_discord_interaction()
-    event = DiscordEvent(
-        DiscordEvent.BackingItem.INTERACTION_REPLY(
-            InteractionReplyPayload(
-                interaction=interaction,
-                content=InteractionReplyPayload.Content(text="hello"),
-            )
-        )
-    )
-    data = event.data
-    assert data.content.kind is DiscordEvent.Data.Content.REPLY
-    assert data.content.item.text == "hello"
-
-
-def test_interaction_reply_channel_id():
-    interaction = make_discord_interaction()
-    event = DiscordEvent(
-        DiscordEvent.BackingItem.INTERACTION_REPLY(
-            InteractionReplyPayload(
-                interaction=interaction,
-                content=InteractionReplyPayload.Content(text="hello"),
-            )
-        )
-    )
-    assert event.channel_id == 111
+    assert event.creator_id == 222

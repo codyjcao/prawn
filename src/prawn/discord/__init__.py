@@ -4,3 +4,4 @@
 from .DiscordEventSource import *
 from .DiscordEvent import *
 from .DiscordEventHandler import *
+from ..util.DiscordMessage import *

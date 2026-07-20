@@ -7,13 +7,10 @@ from datetime import datetime
 
 class Event(Protocol):
     @property
-    def type(self) -> str: ...
-
-    @property
     def timestamp(self) -> datetime: ...
 
     @property
-    def data(self) -> Any: ...
+    def content(self) -> Any: ...
 
 
 class EventSource[TypedEvent: Event](Protocol):

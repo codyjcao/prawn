@@ -1,8 +1,11 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from discord.abc import Messageable
+
 from prawn.primitives import LanguageModel, EventHandler
 from prawn.sessions import LanguageModelSession
+from prawn.util import DiscordHistoricalChannel
 
 from .commands import handle_ask_command, handle_summarize_command
 from .DiscordEvent import DiscordEvent
@@ -23,19 +26,51 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
         )
 
     async def handle(self, event: DiscordEvent) -> DiscordEvent | None:
-        match event._backing_item.kind:
-            case event.BackingItem.INTERACTION_REPLY:
+        interaction = event._backing_interaction
+        channel = interaction.channel
+
+        match event.content:
+            case event.EventType(case=event.EventType.REPLY):
+                # log something, we should not be handling REPLY responses
                 return None
-            case event.BackingItem.SUMMARIZE_COMMAND:
-                return await handle_summarize_command(
-                    event, self.__new_session()
+            case event.EventType(
+                case=event.EventType.SUMMARIZE_TIMEFRAME,
+                item=timeframe
+            ):
+                if channel is None or not isinstance(channel, Messageable):
+                    # log something
+                    return None
+                response = await handle_summarize_command(
+                    channel=DiscordHistoricalChannel(channel),
+                    author=event.creator,
+                    timeframe=timeframe,
+                    session=self.__new_session()
                 )
-            case event.BackingItem.ASK_COMMAND:
-                return await handle_ask_command(event, self.__new_session())
+                return DiscordEvent(
+                    interaction=interaction,
+                    event_type=DiscordEvent.EventType.REPLY(response)
+                )
+            case event.EventType(
+                case=event.EventType.QUESTION,
+                item=question
+            ):
+                if channel is None or not isinstance(channel, Messageable):
+                    # log something
+                    return None
+
+                response = await handle_ask_command(
+                    channel=DiscordHistoricalChannel(channel),
+                    author=event.creator,
+                    question=question,
+                    session=self.__new_session()
+                )
+                return DiscordEvent(
+                    interaction=interaction,
+                    event_type=DiscordEvent.EventType.REPLY(response)
+                )
             case _:
                 # log
                 return None
-
 
 
 SYSTEM_PROMPT = """

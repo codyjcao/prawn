@@ -1,13 +1,9 @@
 from prawn.primitives import LanguageModel
-from prawn.discord.DiscordEvent import (
-    AskCommandInvocation,
-    DiscordEvent,
-    SummarizeCommandInvocation,
-)
+from prawn.discord.DiscordEvent import DiscordEvent
 from prawn.discord.DiscordEventHandler import DiscordEventHandler
 from tests.conftest import (
     StubLanguageModel,
-    make_channel_with_history,
+    make_discord_channel,
     make_discord_interaction,
 )
 
@@ -21,18 +17,12 @@ async def test_system_prompt_present_on_each_invoke():
             return await super().invoke(context, **kwargs)
 
     handler = DiscordEventHandler(RecordingModel())
-    channel = make_channel_with_history([])
+    channel = make_discord_channel([])
 
     for _ in range(2):
         event = DiscordEvent(
-            DiscordEvent.BackingItem.SUMMARIZE_COMMAND(
-                SummarizeCommandInvocation(
-                    interaction=make_discord_interaction(channel=channel),
-                    content=SummarizeCommandInvocation.Content(
-                        timeframe=None
-                    ),
-                )
-            )
+            interaction=make_discord_interaction(channel=channel),
+            event_type=DiscordEvent.EventType.SUMMARIZE_TIMEFRAME(None),
         )
         await handler.handle(event)
 
@@ -54,27 +44,15 @@ async def test_sessions_are_not_shared_across_invocations():
             return await super().invoke(context, **kwargs)
 
     handler = DiscordEventHandler(RecordingModel())
-    channel = make_channel_with_history([])
+    channel = make_discord_channel([])
 
     first_event = DiscordEvent(
-        DiscordEvent.BackingItem.ASK_COMMAND(
-            AskCommandInvocation(
-                interaction=make_discord_interaction(channel=channel),
-                content=AskCommandInvocation.Content(
-                    question="first question"
-                ),
-            )
-        )
+        interaction=make_discord_interaction(channel=channel),
+        event_type=DiscordEvent.EventType.QUESTION("first question"),
     )
     second_event = DiscordEvent(
-        DiscordEvent.BackingItem.ASK_COMMAND(
-            AskCommandInvocation(
-                interaction=make_discord_interaction(channel=channel),
-                content=AskCommandInvocation.Content(
-                    question="second question"
-                ),
-            )
-        )
+        interaction=make_discord_interaction(channel=channel),
+        event_type=DiscordEvent.EventType.QUESTION("second question"),
     )
 
     await handler.handle(first_event)
@@ -88,27 +66,36 @@ async def test_sessions_are_not_shared_across_invocations():
     )
 
 
+async def test_reply_events_are_ignored():
+    handler = DiscordEventHandler(StubLanguageModel())
+    interaction = make_discord_interaction()
+    event = DiscordEvent(
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.REPLY("hello"),
+    )
+
+    result = await handler.handle(event)
+
+    assert result is None
+
+
 async def test_responds_to_summarize_command():
     handler = DiscordEventHandler(StubLanguageModel())
-    channel = make_channel_with_history([])
+    channel = make_discord_channel([])
     interaction = make_discord_interaction(channel=channel)
     event = DiscordEvent(
-        DiscordEvent.BackingItem.SUMMARIZE_COMMAND(
-            SummarizeCommandInvocation(
-                interaction=interaction,
-                content=SummarizeCommandInvocation.Content(
-                    timeframe="a couple hours"
-                ),
-            )
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.SUMMARIZE_TIMEFRAME(
+            "a couple hours"
+        ),
     )
 
     result = await handler.handle(event)
 
     assert result is not None
-    assert result.type == "INTERACTION_REPLY"
-    assert result._backing_item.item.interaction is interaction
-    assert result.data.content.item.text == "mock response"
+    assert result.content.kind is DiscordEvent.EventType.REPLY
+    assert result._backing_interaction is interaction
+    assert result.content.item == "mock response"
 
 
 async def test_summarize_command_gets_history_tool():
@@ -120,15 +107,11 @@ async def test_summarize_command_gets_history_tool():
             return await super().invoke(context, tools=tools, **kwargs)
 
     handler = DiscordEventHandler(RecordingModel())
-    channel = make_channel_with_history([])
+    channel = make_discord_channel([])
     interaction = make_discord_interaction(channel=channel)
     event = DiscordEvent(
-        DiscordEvent.BackingItem.SUMMARIZE_COMMAND(
-            SummarizeCommandInvocation(
-                interaction=interaction,
-                content=SummarizeCommandInvocation.Content(timeframe=None),
-            )
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.SUMMARIZE_TIMEFRAME(None),
     )
 
     await handler.handle(event)
@@ -149,44 +132,33 @@ async def test_summarize_command_with_no_channel_short_circuits():
     handler = DiscordEventHandler(RecordingModel())
     interaction = make_discord_interaction(channel=None)
     event = DiscordEvent(
-        DiscordEvent.BackingItem.SUMMARIZE_COMMAND(
-            SummarizeCommandInvocation(
-                interaction=interaction,
-                content=SummarizeCommandInvocation.Content(timeframe=None),
-            )
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.SUMMARIZE_TIMEFRAME(None),
     )
 
     result = await handler.handle(event)
 
     assert captured == []
-    assert result is not None
-    assert result.type == "INTERACTION_REPLY"
-    assert result._backing_item.item.interaction is interaction
-    assert "history" in result.data.content.item.text.lower()
+    assert result is None
 
 
 async def test_responds_to_ask_command():
     handler = DiscordEventHandler(StubLanguageModel())
-    channel = make_channel_with_history([])
+    channel = make_discord_channel([])
     interaction = make_discord_interaction(channel=channel)
     event = DiscordEvent(
-        DiscordEvent.BackingItem.ASK_COMMAND(
-            AskCommandInvocation(
-                interaction=interaction,
-                content=AskCommandInvocation.Content(
-                    question="what do you think of this?"
-                ),
-            )
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.QUESTION(
+            "what do you think of this?"
+        ),
     )
 
     result = await handler.handle(event)
 
     assert result is not None
-    assert result.type == "INTERACTION_REPLY"
-    assert result._backing_item.item.interaction is interaction
-    assert result.data.content.item.text == "mock response"
+    assert result.content.kind is DiscordEvent.EventType.REPLY
+    assert result._backing_interaction is interaction
+    assert result.content.item == "mock response"
 
 
 async def test_ask_command_gets_history_tool():
@@ -198,15 +170,11 @@ async def test_ask_command_gets_history_tool():
             return await super().invoke(context, tools=tools, **kwargs)
 
     handler = DiscordEventHandler(RecordingModel())
-    channel = make_channel_with_history([])
+    channel = make_discord_channel([])
     interaction = make_discord_interaction(channel=channel)
     event = DiscordEvent(
-        DiscordEvent.BackingItem.ASK_COMMAND(
-            AskCommandInvocation(
-                interaction=interaction,
-                content=AskCommandInvocation.Content(question="hm?"),
-            )
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.QUESTION("hm?"),
     )
 
     await handler.handle(event)
@@ -227,18 +195,11 @@ async def test_ask_command_with_no_channel_short_circuits():
     handler = DiscordEventHandler(RecordingModel())
     interaction = make_discord_interaction(channel=None)
     event = DiscordEvent(
-        DiscordEvent.BackingItem.ASK_COMMAND(
-            AskCommandInvocation(
-                interaction=interaction,
-                content=AskCommandInvocation.Content(question="hm?"),
-            )
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.QUESTION("hm?"),
     )
 
     result = await handler.handle(event)
 
     assert captured == []
-    assert result is not None
-    assert result.type == "INTERACTION_REPLY"
-    assert result._backing_item.item.interaction is interaction
-    assert "history" in result.data.content.item.text.lower()
+    assert result is None

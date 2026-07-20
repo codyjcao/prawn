@@ -5,13 +5,10 @@ import asyncio
 
 import discord
 
-from prawn.discord.DiscordEvent import (
-    SummarizeCommandInvocation,
-    InteractionReplyPayload,
-    DiscordEvent,
-)
-from prawn.discord.tools import FetchMessageHistoryTool
+from prawn.discord.DiscordEvent import DiscordEvent
+from prawn.tools import FetchMessageHistoryTool
 from prawn.sessions import LanguageModelSession
+from prawn.util import DiscordHistoricalChannel
 
 
 async def summarize(
@@ -22,57 +19,23 @@ async def summarize(
     # Discord bot handler registration function
     await interaction.response.defer()
     event = DiscordEvent(
-        DiscordEvent.BackingItem.SUMMARIZE_COMMAND(
-            SummarizeCommandInvocation(
-                interaction=interaction,
-                content=SummarizeCommandInvocation.Content(
-                    timeframe=timeframe
-                ),
-            )
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.SUMMARIZE_TIMEFRAME(timeframe)
     )
     await queue.put(event)
 
+
 async def handle_summarize_command(
-    event: DiscordEvent,
+    channel: DiscordHistoricalChannel,
+    author: str,
+    timeframe: str | None,
     session: LanguageModelSession,
-) -> DiscordEvent:
-    interaction = event._backing_item.item.interaction
-
-    # discord.py can hand back a None channel at runtime (only
-    # populated if resolvable from cache/payload) - guard before any
-    # LLM/tool work.
-    if interaction.channel is None:
-        return DiscordEvent(
-            DiscordEvent.BackingItem.INTERACTION_REPLY(
-                InteractionReplyPayload(
-                    interaction=interaction,
-                    content=InteractionReplyPayload.Content(
-                        text=(
-                            "Couldn't find this channel's history to "
-                            "summarize."
-                        )
-                    ),
-                )
-            )
-        )
-
-    data = event.data
-    speaker = data.author_name or data.author_id or "`NO AUTHOR`"
-    match data.content:
-        case DiscordEvent.Data.Content(
-            case=DiscordEvent.Data.Content.SUMMARIZE,
-            item=SummarizeCommandInvocation.Content(timeframe=timeframe),
-        ):
-            pass
-        case _:
-            raise ValueError(
-                f"Content is of wrong type: {data.content.case.name}"
-            )
+) -> str:
+    speaker = author or "`NO AUTHOR`"
 
     # Constructed per-invocation, not a shared singleton, since each
     # invocation has a different channel.
-    history_tool = FetchMessageHistoryTool(channel=interaction.channel)
+    history_tool = FetchMessageHistoryTool(channel=channel)
     timeframe = timeframe or (
         "not specified - use your judgment, default to the last "
         "hour or so"
@@ -87,11 +50,4 @@ async def handle_summarize_command(
     )
     response_text = await session.respond(tools=[history_tool])
 
-    return DiscordEvent(
-        DiscordEvent.BackingItem.INTERACTION_REPLY(
-            InteractionReplyPayload(
-                interaction=interaction,
-                content=InteractionReplyPayload.Content(text=response_text),
-            )
-        )
-    )
+    return response_text

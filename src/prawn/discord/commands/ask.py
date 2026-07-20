@@ -6,12 +6,9 @@ import asyncio
 import discord
 
 from prawn.sessions import LanguageModelSession
-from prawn.discord.DiscordEvent import (
-    DiscordEvent, 
-    AskCommandInvocation,
-    InteractionReplyPayload,
-)
-from prawn.discord.tools import FetchMessageHistoryTool
+from prawn.discord.DiscordEvent import DiscordEvent
+from prawn.util import DiscordHistoricalChannel
+from prawn.tools import FetchMessageHistoryTool
 
 
 async def ask(
@@ -22,51 +19,21 @@ async def ask(
     # For Discord bot registration
     await interaction.response.defer()
     event = DiscordEvent(
-        DiscordEvent.BackingItem.ASK_COMMAND(
-            AskCommandInvocation(
-                interaction=interaction,
-                content=AskCommandInvocation.Content(question=question),
-            )
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.QUESTION(question)
     )
     await queue.put(event)
 
 
 async def handle_ask_command(
-    event: DiscordEvent,
+    channel: DiscordHistoricalChannel,
+    author: str,
+    question: str,
     session: LanguageModelSession,
-) -> DiscordEvent:
-    interaction = event._backing_item.item.interaction
+) -> str:
+    speaker = author
 
-    if interaction.channel is None:
-        return DiscordEvent(
-            DiscordEvent.BackingItem.INTERACTION_REPLY(
-                InteractionReplyPayload(
-                    interaction=interaction,
-                    content=InteractionReplyPayload.Content(
-                        text=(
-                            "Couldn't find this channel's history to "
-                            "answer that."
-                        )
-                    ),
-                )
-            )
-        )
-
-    data = event.data
-    speaker = data.author_name or data.author_id or "`NO AUTHOR`"
-    match data.content:
-        case DiscordEvent.Data.Content(
-            case=DiscordEvent.Data.Content.ASK,
-            item=AskCommandInvocation.Content(question=question),
-        ):
-            pass
-        case _:
-            raise ValueError(
-                f"Content is of wrong type: {data.content.case.name}"
-            )
-
-    history_tool = FetchMessageHistoryTool(channel=interaction.channel)
+    history_tool = FetchMessageHistoryTool(channel)
 
     await session.input(
         f"[{speaker}] {question}\n\n"
@@ -74,13 +41,4 @@ async def handle_ask_command(
         "channel, call fetch_message_history for relevant recent "
         "context before answering."
     )
-    response_text = await session.respond(tools=[history_tool])
-
-    return DiscordEvent(
-        DiscordEvent.BackingItem.INTERACTION_REPLY(
-            InteractionReplyPayload(
-                interaction=interaction,
-                content=InteractionReplyPayload.Content(text=response_text),
-            )
-        )
-    )
+    return await session.respond(tools=[history_tool])

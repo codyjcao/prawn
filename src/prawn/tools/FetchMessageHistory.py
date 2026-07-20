@@ -5,9 +5,8 @@ from datetime import datetime, timedelta, timezone
 from enum import Enum
 from typing import Any
 
-import discord
-
 from prawn.primitives import LanguageModel
+from prawn.protocols import Historical, Message
 
 MAX_LOOKBACK = timedelta(days=7)
 MAX_MESSAGES = 500
@@ -20,10 +19,7 @@ class TimeUnit(str, Enum):
 
 
 class FetchMessageHistoryTool(LanguageModel.Tool):
-    # Needs a live channel reference to call .history() on, so it's
-    # constructed per-invocation with the interaction's channel rather
-    # than being a shared, parameterless singleton.
-    def __init__(self, channel: discord.abc.Messageable):
+    def __init__(self, channel: Historical[Message]):
         self.__channel = channel
 
     @property
@@ -74,6 +70,6 @@ class FetchMessageHistoryTool(LanguageModel.Tool):
             return "No message history found in that time window."
 
         return "\n".join(
-            f"[{message.author.display_name}] {message.content}"
+            f"[{message.author}] {message.content}"
             for message in messages
         )

@@ -94,15 +94,18 @@ class DiscordEventSource(EventSource[DiscordEvent], Connectable):
         return drain_queue()
 
     async def send_outbound_event(self, outbound_event: DiscordEvent) -> None:
-        match outbound_event._backing_item:
-            case DiscordEvent.BackingItem(
-                case=DiscordEvent.BackingItem.INTERACTION_REPLY, item=payload
+        match outbound_event.content:
+            case DiscordEvent.EventType(
+                case=DiscordEvent.EventType.REPLY,
+                item=reply
             ):
-                await payload.interaction.followup.send(payload.content.text)
+                await outbound_event._backing_interaction.followup.send(
+                    reply
+                )
             case _:
                 raise ValueError(
                     f"send_outbound_event only supports INTERACTION_REPLY "
-                    f"events, got {outbound_event.type}"
+                    f"events, got {outbound_event.content.case.name}"
                 )
 
     def _register_handlers(self) -> None:
