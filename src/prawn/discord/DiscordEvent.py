@@ -58,3 +58,8 @@ class DiscordEvent(Event):
     @property
     def creator_id(self) -> int:
         return self.__creator[1]
+    
+    @property
+    def channel_id(self) -> int:
+        assert self._backing_interaction.channel_id is not None
+        return self._backing_interaction.channel_id
