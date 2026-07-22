@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+__all__ = ("EventManager",)
+
 import asyncio
 from typing import Callable, Hashable
 
@@ -24,12 +26,9 @@ class EventManager[TypedEvent: Event]:
         self.__queues: dict[Hashable, asyncio.Queue[TypedEvent]] = {}
         self.__workers: dict[Hashable, asyncio.Task[None]] = {}
 
-    async def handle_event(self, event: TypedEvent) -> TypedEvent | None:
-        return await self.__handler.handle(event)
-
     async def run_events(self) -> None:
         async for event in self.__source.events():
-            response = await self.handle_event(event)
+            response = await self.__handler.handle(event)
             if response is None:
                 continue
             await self.__source.send_outbound_event(response)
@@ -58,7 +57,7 @@ class EventManager[TypedEvent: Event]:
         while True:
             event = await queue.get()
             try:
-                response = await self.handle_event(event)
+                response = await self.__handler.handle(event)
                 if response is not None:
                     await self.__source.send_outbound_event(response)
             except Exception:

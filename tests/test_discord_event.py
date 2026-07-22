@@ -1,184 +1,99 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from prawn.discord.DiscordEvent import (
-    DiscordEvent,
-    DiscordOutboundPayload,
-    InteractionReplyPayload,
-    ResearchCommandInvocation,
-    SummarizeCommandInvocation,
-)
-from tests.conftest import make_discord_interaction, make_discord_message
+from datetime import datetime, timezone
+
+from prawn.discord.DiscordEvent import DiscordEvent
+from tests.conftest import make_discord_interaction
 
 
-def test_message_create_type():
-    event = DiscordEvent(
-        DiscordEvent.BackingItem.MESSAGE_CREATE(make_discord_message())
-    )
-    assert event.type == "MESSAGE_CREATE"
-
-
-def test_message_create_data():
-    msg = make_discord_message(content="!ping")
-    event = DiscordEvent(DiscordEvent.BackingItem.MESSAGE_CREATE(msg))
-    data = event.data
-    content = data.content
-    assert content.kind is DiscordEvent.Data.Content.TEXT
-    assert content.item == "!ping"
-    assert data.author_id == 222
-    assert data.author_name == "Codes"
-    assert data.guild_id == 333
-    assert data.attachment_urls == []
-
-
-def test_message_create_channel_id():
-    msg = make_discord_message(content="!ping")
-    event = DiscordEvent(DiscordEvent.BackingItem.MESSAGE_CREATE(msg))
-    assert event.channel_id == 111
-
-
-def test_message_create_no_guild():
-    msg = make_discord_message(guild_id=None)
-    event = DiscordEvent(DiscordEvent.BackingItem.MESSAGE_CREATE(msg))
-    assert event.data.guild_id is None
-
-
-def test_message_send_type():
-    payload = DiscordOutboundPayload(channel_id=111, text="hello")
-    event = DiscordEvent(DiscordEvent.BackingItem.MESSAGE_SEND(payload))
-    assert event.type == "MESSAGE_SEND"
-
-
-def test_message_send_data():
-    payload = DiscordOutboundPayload(channel_id=111, text="hello")
-    event = DiscordEvent(DiscordEvent.BackingItem.MESSAGE_SEND(payload))
-    data = event.data
-    assert data.content.kind is DiscordEvent.Data.Content.TEXT
-    assert data.content.item == "hello"
-    assert data.author_id is None
-    assert data.author_name is None
-    assert data.attachment_urls == []
-
-
-def test_message_send_channel_id():
-    payload = DiscordOutboundPayload(channel_id=111, text="hello")
-    event = DiscordEvent(DiscordEvent.BackingItem.MESSAGE_SEND(payload))
-    assert event.channel_id == 111
-
-
-def test_research_command_type():
+def test_question_event_content():
     interaction = make_discord_interaction()
     event = DiscordEvent(
-        DiscordEvent.BackingItem.RESEARCH_COMMAND(
-            ResearchCommandInvocation(interaction=interaction, query="shrimp")
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.QUESTION("what do you think?"),
     )
-    assert event.type == "RESEARCH_COMMAND"
+    assert event.content.kind is DiscordEvent.EventType.QUESTION
+    assert event.content.item == "what do you think?"
 
 
-def test_research_command_data():
+def test_question_event_timestamp_is_interaction_created_at():
     interaction = make_discord_interaction()
     event = DiscordEvent(
-        DiscordEvent.BackingItem.RESEARCH_COMMAND(
-            ResearchCommandInvocation(interaction=interaction, query="shrimp")
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.QUESTION("hi"),
     )
-    data = event.data
-    content = data.content
-    assert content.kind is DiscordEvent.Data.Content.QUERY
-    assert content.item == "shrimp"
-    assert data.author_id == 222
-    assert data.author_name == "Codes"
-    assert data.guild_id == 333
+    assert event.timestamp == interaction.created_at
 
 
-def test_research_command_channel_id():
+def test_summarize_timeframe_event_content():
     interaction = make_discord_interaction()
     event = DiscordEvent(
-        DiscordEvent.BackingItem.RESEARCH_COMMAND(
-            ResearchCommandInvocation(interaction=interaction, query="shrimp")
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.SUMMARIZE_TIMEFRAME(
+            "a couple hours"
+        ),
     )
-    assert event.channel_id == 111
+    assert event.content.kind is DiscordEvent.EventType.SUMMARIZE_TIMEFRAME
+    assert event.content.item == "a couple hours"
 
 
-def test_summarize_command_type():
+def test_summarize_timeframe_event_allows_no_timeframe():
     interaction = make_discord_interaction()
     event = DiscordEvent(
-        DiscordEvent.BackingItem.SUMMARIZE_COMMAND(
-            SummarizeCommandInvocation(
-                interaction=interaction, timeframe="a couple hours"
-            )
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.SUMMARIZE_TIMEFRAME(None),
     )
-    assert event.type == "SUMMARIZE_COMMAND"
+    assert event.content.kind is DiscordEvent.EventType.SUMMARIZE_TIMEFRAME
+    assert event.content.item is None
 
 
-def test_summarize_command_data():
+def test_summarize_timeframe_event_timestamp_is_interaction_created_at():
     interaction = make_discord_interaction()
     event = DiscordEvent(
-        DiscordEvent.BackingItem.SUMMARIZE_COMMAND(
-            SummarizeCommandInvocation(
-                interaction=interaction, timeframe="a couple hours"
-            )
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.SUMMARIZE_TIMEFRAME(None),
     )
-    data = event.data
-    assert data.content.kind is DiscordEvent.Data.Content.TIMEFRAME
-    assert data.content.item == "a couple hours"
-    assert data.author_id == 222
-    assert data.author_name == "Codes"
-    assert data.guild_id == 333
+    assert event.timestamp == interaction.created_at
 
 
-def test_summarize_command_no_timeframe():
+def test_reply_event_content():
     interaction = make_discord_interaction()
     event = DiscordEvent(
-        DiscordEvent.BackingItem.SUMMARIZE_COMMAND(
-            SummarizeCommandInvocation(interaction=interaction, timeframe=None)
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.REPLY("hello"),
     )
-    assert event.data.content.kind is DiscordEvent.Data.Content.TIMEFRAME
-    assert event.data.content.item is None
+    assert event.content.kind is DiscordEvent.EventType.REPLY
+    assert event.content.item == "hello"
 
 
-def test_summarize_command_channel_id():
+def test_reply_event_timestamp_is_now_not_interaction_created_at():
+    interaction = make_discord_interaction()
+
+    before = datetime.now(timezone.utc)
+    event = DiscordEvent(
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.REPLY("hello"),
+    )
+    after = datetime.now(timezone.utc)
+
+    assert before <= event.timestamp <= after
+    assert event.timestamp != interaction.created_at
+
+
+def test_creator_reads_interaction_user_display_name():
     interaction = make_discord_interaction()
     event = DiscordEvent(
-        DiscordEvent.BackingItem.SUMMARIZE_COMMAND(
-            SummarizeCommandInvocation(interaction=interaction, timeframe=None)
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.QUESTION("hi"),
     )
-    assert event.channel_id == 111
+    assert event.creator == "Codes"
 
 
-def test_interaction_reply_type():
+def test_creator_id_reads_interaction_user_id():
     interaction = make_discord_interaction()
     event = DiscordEvent(
-        DiscordEvent.BackingItem.INTERACTION_REPLY(
-            InteractionReplyPayload(interaction=interaction, text="hello")
-        )
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.QUESTION("hi"),
     )
-    assert event.type == "INTERACTION_REPLY"
-
-
-def test_interaction_reply_data():
-    interaction = make_discord_interaction()
-    event = DiscordEvent(
-        DiscordEvent.BackingItem.INTERACTION_REPLY(
-            InteractionReplyPayload(interaction=interaction, text="hello")
-        )
-    )
-    data = event.data
-    assert data.content.kind is DiscordEvent.Data.Content.TEXT
-    assert data.content.item == "hello"
-
-
-def test_interaction_reply_channel_id():
-    interaction = make_discord_interaction()
-    event = DiscordEvent(
-        DiscordEvent.BackingItem.INTERACTION_REPLY(
-            InteractionReplyPayload(interaction=interaction, text="hello")
-        )
-    )
-    assert event.channel_id == 111
+    assert event.creator_id == 222

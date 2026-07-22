@@ -1,3 +1,6 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+
 import asyncio
 import os
 
@@ -7,10 +10,12 @@ from prawn.primitives import (
     ConcreteLanguageModelPrimitives,
     LanguageModelType
 )
-from prawn.discord import DiscordEvent
-from prawn.discord.DiscordEventSource import DiscordEventSource
-from prawn.discord.DiscordEventHandler import DiscordEventHandler
-from prawn.managers.EventManager import EventManager
+from prawn.discord import (
+    DiscordEvent, 
+    DiscordEventSource, 
+    DiscordEventHandler,
+)
+from prawn.managers import EventManager
 
 
 async def main() -> None:
