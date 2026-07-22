@@ -24,7 +24,7 @@ async def main() -> None:
     openai_api_key = os.environ["OPENAI_API_KEY"]
     language_model = ConcreteLanguageModelPrimitives(
         openai_api_key
-    ).make_language_model(model_type=LanguageModelType.GPT_5_4_MINI)
+    ).make_language_model(model_type=LanguageModelType.GPT_5_4)
 
     handler = DiscordEventHandler(language_model)
 

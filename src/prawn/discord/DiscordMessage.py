@@ -10,7 +10,7 @@ from discord import Message
 from prawn.protocols import Message as MessageProtocol
 
 
-class DiscordMessage(MessageProtocol):
+class DiscordMessage(MessageProtocol[str]):
     def __init__(self, message: Message):
         self.__backing_message = message
 
