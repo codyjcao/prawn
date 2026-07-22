@@ -5,11 +5,13 @@ import asyncio
 
 import discord
 
-from prawn.discord.DiscordEvent import DiscordEvent
 from prawn.tools import FetchMessageHistoryTool
 from prawn.sessions import LanguageModelSession
-from prawn.util import DiscordHistoricalChannel
 
+from prawn.discord.DiscordEvent import DiscordEvent
+from prawn.discord.DiscordHistoricalMessageChannel import (
+    DiscordHistoricalMessageChannel
+)
 
 async def summarize(
     interaction: discord.Interaction,
@@ -26,7 +28,7 @@ async def summarize(
 
 
 async def handle_summarize_command(
-    channel: DiscordHistoricalChannel,
+    channel: DiscordHistoricalMessageChannel,
     author: str,
     timeframe: str | None,
     session: LanguageModelSession,

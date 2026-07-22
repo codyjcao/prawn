@@ -6,7 +6,7 @@ from enum import Enum
 from typing import Any
 
 from prawn.primitives import LanguageModel
-from prawn.protocols import Historical, Message
+from prawn.protocols import HistoryFetchable, Message
 
 MAX_LOOKBACK = timedelta(days=7)
 MAX_MESSAGES = 500
@@ -19,7 +19,7 @@ class TimeUnit(str, Enum):
 
 
 class FetchMessageHistoryTool(LanguageModel.Tool):
-    def __init__(self, channel: Historical[Message]):
+    def __init__(self, channel: HistoryFetchable[Message]):
         self.__channel = channel
 
     @property

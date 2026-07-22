@@ -7,7 +7,11 @@ from prawn.primitives import LanguageModel, EventHandler
 from prawn.sessions import LanguageModelSession
 
 
-from .commands import handle_ask_command, handle_summarize_command
+from .commands import (
+    handle_ask_command,
+    handle_summarize_command,
+    handle_schedule_command,
+)
 from .DiscordEvent import DiscordEvent
 from .DiscordHistoricalMessageChannel import DiscordHistoricalMessageChannel
 
@@ -67,6 +71,27 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
                 return DiscordEvent(
                     interaction=interaction,
                     event_type=DiscordEvent.EventType.REPLY(response)
+                )
+            case event.EventType(
+                case=event.EventType.SCHEDULE,
+                item=request,
+            ):
+                if interaction.guild is None:
+                    # log something
+                    return None
+
+                scheduled_event = await handle_schedule_command(
+                    request=request,
+                    author=event.creator,
+                    created_at=event.timestamp,
+                    guild=interaction.guild,
+                    session=self.__new_session()
+                )
+                return DiscordEvent(
+                    interaction=interaction,
+                    event_type=DiscordEvent.EventType.SCHEDULED(
+                        scheduled_event
+                    )
                 )
             case _:
                 # log

@@ -1,10 +1,11 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-__all__ = ("DiscordEvent",)
+__all__ = ("DiscordEvent", "ScheduleRequest")
 
 
 from datetime import datetime, timezone
+from typing import NamedTuple
 
 import discord
 
@@ -12,11 +13,25 @@ from prawn.primitives import Event
 from prawn.util import TaggedEnum
 
 
+class ScheduleRequest(NamedTuple):
+    what: str
+    when: str
+    # a voice/stage channel, or free text for "somewhere else"
+    location: discord.VoiceChannel | discord.StageChannel | str
+    description: str | None
+
+
 class DiscordEvent(Event):
     class EventType(TaggedEnum):
+        # from bot
         REPLY = str
-        SUMMARIZE_TIMEFRAME = str | None
+        SCHEDULED = discord.ScheduledEvent
+
+        # from discord member
+        SUMMARIZE_TIMEFRAME = str | None # optional lookback window
         QUESTION = str
+        SCHEDULE = ScheduleRequest
+
 
     def __init__(
         self,
@@ -24,7 +39,8 @@ class DiscordEvent(Event):
         event_type: EventType,
     ):
         match event_type:
-            case self.EventType(case=self.EventType.REPLY):
+            case (self.EventType(case=self.EventType.REPLY)
+                  | self.EventType(case=self.EventType.SCHEDULED)):
                 self.__timestamp = datetime.now(timezone.utc)
             case _:
                 self.__timestamp = interaction.created_at
