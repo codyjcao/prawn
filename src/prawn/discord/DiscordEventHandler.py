@@ -5,11 +5,11 @@ from discord.abc import Messageable
 
 from prawn.primitives import LanguageModel, EventHandler
 from prawn.sessions import LanguageModelSession
-from prawn.util import DiscordHistoricalChannel
+
 
 from .commands import handle_ask_command, handle_summarize_command
 from .DiscordEvent import DiscordEvent
-
+from .DiscordHistoricalMessageChannel import DiscordHistoricalMessageChannel
 
 class DiscordEventHandler(EventHandler[DiscordEvent]):
     def __init__(self, language_model: LanguageModel):
@@ -41,7 +41,7 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
                     # log something
                     return None
                 response = await handle_summarize_command(
-                    channel=DiscordHistoricalChannel(channel),
+                    channel=DiscordHistoricalMessageChannel(channel),
                     author=event.creator,
                     timeframe=timeframe,
                     session=self.__new_session()
@@ -59,7 +59,7 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
                     return None
 
                 response = await handle_ask_command(
-                    channel=DiscordHistoricalChannel(channel),
+                    channel=DiscordHistoricalMessageChannel(channel),
                     author=event.creator,
                     question=question,
                     session=self.__new_session()

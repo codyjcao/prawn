@@ -45,8 +45,7 @@ async def handle_summarize_command(
         f"[{speaker}] Summarize recent activity in this channel. "
         f"Requested timeframe: {timeframe}. Call fetch_message_history "
         "with a duration/unit matching that timeframe, then summarize "
-        "the messages: main topics, decisions, and any open "
-        "questions. Keep it short."
+        "the messages. Keep it short."
     )
     response_text = await session.respond(tools=[history_tool])
 
