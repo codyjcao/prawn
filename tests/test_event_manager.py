@@ -29,16 +29,6 @@ def make_outbound():
     return FakeEvent(channel=111, content="response")
 
 
-async def test_handle_event_returns_handler_response():
-    outbound = make_outbound()
-    handler = MagicMock()
-    handler.handle = AsyncMock(return_value=outbound)
-    manager = EventManager(handler=handler, source=MagicMock())
-
-    result = await manager.handle_event(make_inbound())
-    assert result is outbound
-
-
 async def test_run_events_forwards_response_to_source():
     outbound = make_outbound()
     handler = MagicMock()

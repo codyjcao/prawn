@@ -1,3 +1,6 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+
 from prawn.primitives import LanguageModel
 from prawn.discord.DiscordEvent import DiscordEvent
 from prawn.discord.DiscordEventHandler import DiscordEventHandler
