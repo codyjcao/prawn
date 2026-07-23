@@ -61,7 +61,7 @@ class FetchMessageHistoryTool(LanguageModel.Tool):
 
         messages = [
             message
-            async for message in self.__channel.history(
+            async for message in self.__channel.fetch_history(
                 after=after, oldest_first=True, limit=MAX_MESSAGES
             )
         ]
