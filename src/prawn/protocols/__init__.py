@@ -3,5 +3,5 @@
 
 from .Connectable import *
 from .JSONSchema import *
-from .Historical import *
+from .HistoryFetchable import * 
 from .Message import *

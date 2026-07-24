@@ -6,10 +6,11 @@ from enum import Enum
 from typing import Any
 
 from prawn.primitives import LanguageModel
-from prawn.protocols import Historical, Message
+from prawn.protocols import HistoryFetchable, Message
 
 MAX_LOOKBACK = timedelta(days=7)
 MAX_MESSAGES = 500
+MAX_IMAGES = 8
 
 
 class TimeUnit(str, Enum):
@@ -19,7 +20,7 @@ class TimeUnit(str, Enum):
 
 
 class FetchMessageHistoryTool(LanguageModel.Tool):
-    def __init__(self, channel: Historical[Message]):
+    def __init__(self, channel: HistoryFetchable[Message]):
         self.__channel = channel
 
     @property
@@ -29,7 +30,7 @@ class FetchMessageHistoryTool(LanguageModel.Tool):
     @property
     def description(self) -> str:
         return (
-            "Fetch message history from the current Discord channel over "
+            "Fetch message history from the current channel over "
             "a lookback window, oldest-to-newest, to use as context for a "
             "summary. Choose duration/unit matching how far back the "
             "user asked to look (e.g. 'a couple hours' -> duration=2, "
@@ -53,7 +54,7 @@ class FetchMessageHistoryTool(LanguageModel.Tool):
             ),
         ]
 
-    async def execute(self, args: dict[str, Any]) -> str:
+    async def execute(self, args: dict[str, Any]) -> LanguageModel.Tool.Result:
         requested = timedelta(
             **{TimeUnit(args["unit"]).value: max(1, int(args["duration"]))}
         )
@@ -61,15 +62,22 @@ class FetchMessageHistoryTool(LanguageModel.Tool):
 
         messages = [
             message
-            async for message in self.__channel.history(
+            async for message in self.__channel.fetch_history(
                 after=after, oldest_first=True, limit=MAX_MESSAGES
             )
         ]
 
         if not messages:
-            return "No message history found in that time window."
+            return LanguageModel.Tool.Result(
+                "No message history found in that time window."
+            )
 
-        return "\n".join(
+        text = "\n".join(
             f"[{message.author}] {message.content}"
             for message in messages
         )
+        image_urls = tuple(
+            url for message in messages for url in message.image_urls
+        )[:MAX_IMAGES]
+
+        return LanguageModel.Tool.Result(text, image_urls)

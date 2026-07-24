@@ -2,8 +2,11 @@
 # -*- coding: utf-8 -*-
 
 from datetime import datetime, timezone
+from unittest.mock import MagicMock
 
-from prawn.discord.DiscordEvent import DiscordEvent
+import discord
+
+from prawn.discord.DiscordEvent import DiscordEvent, ScheduleRequest
 from tests.conftest import make_discord_interaction
 
 
@@ -74,6 +77,57 @@ def test_reply_event_timestamp_is_now_not_interaction_created_at():
     event = DiscordEvent(
         interaction=interaction,
         event_type=DiscordEvent.EventType.REPLY("hello"),
+    )
+    after = datetime.now(timezone.utc)
+
+    assert before <= event.timestamp <= after
+    assert event.timestamp != interaction.created_at
+
+
+def test_schedule_event_content():
+    interaction = make_discord_interaction()
+    request = ScheduleRequest(
+        "movie night", "next friday at 8pm", "the treehouse", None
+    )
+    event = DiscordEvent(
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.SCHEDULE(request),
+    )
+    assert event.content.kind is DiscordEvent.EventType.SCHEDULE
+    assert event.content.item == request
+
+
+def test_schedule_event_timestamp_is_interaction_created_at():
+    interaction = make_discord_interaction()
+    request = ScheduleRequest(
+        "movie night", "next friday at 8pm", "the treehouse", None
+    )
+    event = DiscordEvent(
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.SCHEDULE(request),
+    )
+    assert event.timestamp == interaction.created_at
+
+
+def test_scheduled_event_content():
+    interaction = make_discord_interaction()
+    scheduled_event = MagicMock(spec=discord.ScheduledEvent)
+    event = DiscordEvent(
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.SCHEDULED(scheduled_event),
+    )
+    assert event.content.kind is DiscordEvent.EventType.SCHEDULED
+    assert event.content.item is scheduled_event
+
+
+def test_scheduled_event_timestamp_is_now_not_interaction_created_at():
+    interaction = make_discord_interaction()
+    scheduled_event = MagicMock(spec=discord.ScheduledEvent)
+
+    before = datetime.now(timezone.utc)
+    event = DiscordEvent(
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.SCHEDULED(scheduled_event),
     )
     after = datetime.now(timezone.utc)
 

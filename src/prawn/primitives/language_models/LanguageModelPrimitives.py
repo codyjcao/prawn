@@ -24,6 +24,10 @@ class LanguageModel(Protocol):
             data_type: Type[Any]
             is_required: bool
 
+        class Result(NamedTuple):
+            text: str
+            image_urls: tuple[str, ...] = ()
+
         @property
         def name(self) -> str: ...
 
@@ -33,7 +37,7 @@ class LanguageModel(Protocol):
         @property
         def arguments(self) -> list[Argument]: ...
 
-        async def execute(self, args: dict[str, Any]) -> str: ...
+        async def execute(self, args: dict[str, Any]) -> Result: ...
 
     class ContextItem(Protocol):
         class Role(Enum):
@@ -60,6 +64,9 @@ class LanguageModel(Protocol):
 
     class ResponseToken(Protocol):
         pass
+
+    @property
+    def supports_images(self) -> bool: ...
 
     def make_context_item(
         self, role: ContextItem.Role, content: ContextItem.Content

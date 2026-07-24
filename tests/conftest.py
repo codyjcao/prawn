@@ -24,6 +24,10 @@ class MockContextItem:
 
 
 class StubLanguageModel:
+    @property
+    def supports_images(self) -> bool:
+        return True
+
     def make_context_item(
         self,
         role: LanguageModel.ContextItem.Role,
@@ -48,7 +52,44 @@ class StubLanguageModel:
         return [item], None
 
 
-def make_discord_message(content="!ping", author_name="Codes", is_bot=False):
+class StructuredStubLanguageModel(StubLanguageModel):
+    """A LanguageModel stub that always returns a fixed structured payload,
+    for testing session.output()-based code paths."""
+
+    def __init__(self, structure: dict[str, Any]):
+        self._structure = structure
+
+    async def invoke(
+        self,
+        context: LanguageModel.Context,
+        last_response_token: LanguageModel.ResponseToken | None = None,
+        tools: list[LanguageModel.Tool] | None = None,
+        output_schema: dict[str, Any] | None = None,
+        temperature: float = 0.1,
+        top_p: float = 1.0,
+        max_tokens: int | None = None,
+    ) -> tuple[LanguageModel.Context, LanguageModel.ResponseToken | None]:
+        item = MockContextItem(
+            role=LanguageModel.ContextItem.Role.ASSISTANT,
+            content=LanguageModel.ContextItem.Content.STRUCTURE(
+                self._structure
+            ),
+        )
+        return [item], None
+
+
+def make_attachment(filename="cat.png", url=None, content_type="image/png"):
+    """A raw discord.Attachment-shaped mock."""
+    attachment = MagicMock(spec=discord.Attachment)
+    attachment.filename = filename
+    attachment.url = url or f"https://cdn.discord.example/{filename}"
+    attachment.content_type = content_type
+    return attachment
+
+
+def make_discord_message(
+    content="!ping", author_name="Codes", is_bot=False, attachments=()
+):
     """A raw discord.Message-shaped mock, for testing the DiscordMessage
     adapter that wraps it into the Message protocol."""
     msg = MagicMock(spec=discord.Message)
@@ -57,6 +98,7 @@ def make_discord_message(content="!ping", author_name="Codes", is_bot=False):
     msg.created_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
     msg.author.display_name = author_name
     msg.author.bot = is_bot
+    msg.attachments = list(attachments)
     return msg
 
 
@@ -68,33 +110,43 @@ class FakeMessage:
     timestamp: datetime = field(
         default=datetime(2026, 1, 1, tzinfo=timezone.utc)
     )
+    image_urls: tuple[str, ...] = field(default=())
 
 
 _UNSET = object()
 
 
-def make_discord_interaction(channel=_UNSET):
+def make_discord_guild() -> MagicMock:
+    """A discord.Guild-shaped mock, for use as interaction.guild."""
+    guild = MagicMock(spec=discord.Guild)
+    guild.create_scheduled_event = AsyncMock()
+    return guild
+
+
+def make_discord_interaction(channel=_UNSET, guild=_UNSET):
     interaction = MagicMock(spec=discord.Interaction)
     interaction.id = 987654321
     interaction.created_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
     interaction.channel = MagicMock() if channel is _UNSET else channel
+    interaction.guild = make_discord_guild() if guild is _UNSET else guild
     interaction.user.id = 222
     interaction.user.display_name = "Codes"
     interaction.response.defer = AsyncMock()
+    interaction.response.send_message = AsyncMock()
     interaction.followup.send = AsyncMock()
     return interaction
 
 
 def make_channel_with_history(messages: list) -> MagicMock:
-    """A Historical[Message]-shaped fake yielding pre-built items, oblivious
-    to Discord."""
+    """A HistoryFetchable[Message]-shaped fake yielding pre-built items,
+    oblivious to Discord."""
     channel = MagicMock()
 
     async def _history(*, after=None, oldest_first=None, limit=None, **_kw):
         for message in messages[:limit]:
             yield message
 
-    channel.history = MagicMock(side_effect=_history)
+    channel.fetch_history = MagicMock(side_effect=_history)
     return channel
 
 

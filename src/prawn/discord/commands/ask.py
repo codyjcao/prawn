@@ -7,9 +7,11 @@ import discord
 
 from prawn.sessions import LanguageModelSession
 from prawn.discord.DiscordEvent import DiscordEvent
-from prawn.util import DiscordHistoricalChannel
 from prawn.tools import FetchMessageHistoryTool
 
+from prawn.discord.DiscordHistoricalMessageChannel import (
+    DiscordHistoricalMessageChannel,
+)
 
 async def ask(
     interaction: discord.Interaction,
@@ -26,7 +28,7 @@ async def ask(
 
 
 async def handle_ask_command(
-    channel: DiscordHistoricalChannel,
+    channel: DiscordHistoricalMessageChannel,
     author: str,
     question: str,
     session: LanguageModelSession,

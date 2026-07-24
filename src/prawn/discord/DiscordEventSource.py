@@ -18,6 +18,7 @@ from .DiscordEvent import DiscordEvent
 from .commands import (
     summarize as _summarize,
     ask as _ask,
+    schedule as _schedule,
 )
 
 
@@ -102,10 +103,18 @@ class DiscordEventSource(EventSource[DiscordEvent], Connectable):
                 await outbound_event._backing_interaction.followup.send(
                     reply
                 )
+            case DiscordEvent.EventType(
+                case=DiscordEvent.EventType.SCHEDULED,
+                item=scheduled_event
+            ):
+                await outbound_event._backing_interaction.followup.send(
+                    f"Scheduled **{scheduled_event.name}** — "
+                    f"{scheduled_event.url}"
+                )
             case _:
                 raise ValueError(
-                    f"send_outbound_event only supports INTERACTION_REPLY "
-                    f"events, got {outbound_event.content.case.name}"
+                    f"send_outbound_event does not support outbound "
+                    f"events of type {outbound_event.content.case.name}"
                 )
 
     def _register_handlers(self) -> None:
@@ -130,6 +139,38 @@ class DiscordEventSource(EventSource[DiscordEvent], Connectable):
             interaction: discord.Interaction, question: str
         ) -> None:
             await _ask(interaction, question, self._queue)
+
+        @self._bot.tree.command(
+            name="schedule", description="Schedule an event"
+        )
+        @app_commands.describe(
+            what="What the event is, e.g. 'movie night'",
+            when=(
+                "When it should happen, e.g. 'next friday at 8pm' or "
+                "'in 2 hours'"
+            ),
+            channel=(
+                "Which voice/stage channel to host it in (omit if using "
+                "`location`)"
+            ),
+            location=(
+                "Somewhere else it's happening, e.g. 'Alice's place' "
+                "(omit if using `channel`)"
+            ),
+            description="Optional extra details for the event (optional)",
+        )
+        async def schedule(
+            interaction: discord.Interaction,
+            what: str,
+            when: str,
+            channel: discord.VoiceChannel | discord.StageChannel | None = None,
+            location: str | None = None,
+            description: str | None = None,
+        ) -> None:
+            await _schedule(
+                interaction, what, when, channel, location, description,
+                self._queue
+            )
 
         @self._bot.event
         async def on_ready() -> None:
