@@ -30,6 +30,10 @@ class CLIContextItem(LanguageModel.ContextItem):
 class CLILanguageModel:
     """Language model that reads responses from stdin. Useful for testing without an API key."""
 
+    @property
+    def supports_images(self) -> bool:
+        return True
+
     def make_context_item(
         self, role: _Role, content: _Content
     ) -> LanguageModel.ContextItem:

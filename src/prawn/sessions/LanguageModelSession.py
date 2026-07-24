@@ -114,10 +114,21 @@ class LanguageModelSession:
                                     role=LanguageModel.ContextItem.Role.TOOL,
                                     content=LanguageModel.ContextItem.Content.
                                     TOOL_RESULT(
-                                        (call_id, result)
+                                        (call_id, result.text)
                                     ),
                                 )
                             )
+                            if self.__language_model.supports_images:
+                                for url in result.image_urls:
+                                    tool_results.append(
+                                        self.__language_model.
+                                        make_context_item(
+                                            role=LanguageModel.ContextItem.
+                                            Role.USER,
+                                            content=LanguageModel.ContextItem.
+                                            Content.IMAGE_URL(url),
+                                        )
+                                    )
                         case LanguageModel.ContextItem.Content(
                             case=LanguageModel.ContextItem.Content.TEXT,
                             item=text,

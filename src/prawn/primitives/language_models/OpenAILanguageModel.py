@@ -254,7 +254,7 @@ class OpenAILanguageModel(LanguageModel):
         match item.content:
             case LanguageModel.ContextItem.Content(
                 case=LanguageModel.ContextItem.Content.IMAGE_URL
-            ) if not self._supports_images:
+            ) if not self.supports_images:
                 raise ValueError(f"{self._model_type} does not support \
 images: {item.content}")
             case _:
@@ -298,7 +298,7 @@ images: {item.content}")
         )
 
     @property
-    def _supports_images(self) -> bool:
+    def supports_images(self) -> bool:
         return self._model_type not in (
             LanguageModelType.GPT_5_4_MINI,
         )
