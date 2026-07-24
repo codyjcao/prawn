@@ -8,9 +8,14 @@ from tests.conftest import StubLanguageModel, MockContextItem
 
 
 class MockTool:
-    def __init__(self, name: str, result: str = "tool result"):
+    def __init__(
+        self,
+        name: str,
+        result: str = "tool result",
+        image_urls: tuple[str, ...] = (),
+    ):
         self._name = name
-        self._result = result
+        self._result = LanguageModel.Tool.Result(result, image_urls)
         self.calls: list[dict[str, Any]] = []
 
     @property
@@ -25,7 +30,7 @@ class MockTool:
     def arguments(self) -> list[LanguageModel.Tool.Argument]:
         return []
 
-    async def execute(self, args: dict[str, Any]) -> str:
+    async def execute(self, args: dict[str, Any]) -> LanguageModel.Tool.Result:
         self.calls.append(args)
         return self._result
 
@@ -144,6 +149,92 @@ async def test_respond_tool_results_passed_to_next_invoke():
         if item.role == LanguageModel.ContextItem.Role.TOOL
     ]
     assert len(tool_result_items) == 1
+
+
+async def test_respond_injects_tool_image_urls_into_next_context():
+    tool = MockTool(
+        "lookup", 
+        result="42", 
+        image_urls=("http://img/1.png", "http://img/2.png")
+    )
+    captured: list[LanguageModel.Context] = []
+
+    class RecordingModel(StubLanguageModel):
+        def __init__(self):
+            self._call = 0
+
+        async def invoke(
+            self,
+            context: LanguageModel.Context,
+            last_response_token: LanguageModel.ResponseToken | None = None,
+            tools: list[LanguageModel.Tool] | None = None,
+            output_schema: dict[str, Any] | None = None,
+            temperature: float = 0.1,
+            top_p: float = 1.0,
+            max_tokens: int | None = None,
+        ) -> tuple[LanguageModel.Context, LanguageModel.ResponseToken | None]:
+            captured.append(context)
+            self._call += 1
+            if self._call == 1:
+                return cast(LanguageModel.Context, [tool_call_item("call-1", "lookup", {})]), None
+            return cast(LanguageModel.Context, [text_item("done")]), None
+
+    session = LanguageModelSession(cast(LanguageModel, RecordingModel()))
+    await session.input("look this up")
+    await session.respond(tools=[tool])
+
+    assert len(captured) == 2
+    image_items = [
+        item for item in captured[1]
+        if item.content.kind is LanguageModel.ContextItem.Content.IMAGE_URL
+    ]
+    assert [item.content.item for item in image_items] == [
+        "http://img/1.png", "http://img/2.png"
+    ]
+    assert all(
+        item.role == LanguageModel.ContextItem.Role.USER
+        for item in image_items
+    )
+
+
+async def test_respond_skips_tool_image_urls_when_model_does_not_support_images():
+    tool = MockTool("lookup", result="42", image_urls=("http://img/1.png",))
+    captured: list[LanguageModel.Context] = []
+
+    class NoImageModel(StubLanguageModel):
+        def __init__(self):
+            self._call = 0
+
+        @property
+        def supports_images(self) -> bool:
+            return False
+
+        async def invoke(
+            self,
+            context: LanguageModel.Context,
+            last_response_token: LanguageModel.ResponseToken | None = None,
+            tools: list[LanguageModel.Tool] | None = None,
+            output_schema: dict[str, Any] | None = None,
+            temperature: float = 0.1,
+            top_p: float = 1.0,
+            max_tokens: int | None = None,
+        ) -> tuple[LanguageModel.Context, LanguageModel.ResponseToken | None]:
+            captured.append(context)
+            self._call += 1
+            if self._call == 1:
+                return cast(LanguageModel.Context, [tool_call_item("call-1", "lookup", {})]), None
+            return cast(LanguageModel.Context, [text_item("done")]), None
+
+    session = LanguageModelSession(cast(LanguageModel, NoImageModel()))
+    await session.input("look this up")
+    await session.respond(tools=[tool])
+
+    assert len(captured) == 2
+    image_items = [
+        item for item in captured[1]
+        if item.content.kind is LanguageModel.ContextItem.Content.IMAGE_URL
+    ]
+    assert image_items == []
 
 
 async def test_respond_max_iterations_raises():

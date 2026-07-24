@@ -1,12 +1,18 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from unittest.mock import MagicMock
+
+import discord
+
 from prawn.primitives import LanguageModel
-from prawn.discord.DiscordEvent import DiscordEvent
+from prawn.discord.DiscordEvent import DiscordEvent, ScheduleRequest
 from prawn.discord.DiscordEventHandler import DiscordEventHandler
 from tests.conftest import (
+    StructuredStubLanguageModel,
     StubLanguageModel,
     make_discord_channel,
+    make_discord_guild,
     make_discord_interaction,
 )
 
@@ -205,4 +211,55 @@ async def test_ask_command_with_no_channel_short_circuits():
     result = await handler.handle(event)
 
     assert captured == []
+    assert result is None
+
+
+async def test_responds_to_schedule_command():
+    handler = DiscordEventHandler(
+        StructuredStubLanguageModel({
+            "name": "Movie Night",
+            "description": "Watching movies",
+            "start_time": "2026-01-02T20:00:00+00:00",
+            "duration_minutes": 90,
+        })
+    )
+    guild = make_discord_guild()
+    fake_scheduled_event = MagicMock(spec=discord.ScheduledEvent)
+    guild.create_scheduled_event.return_value = fake_scheduled_event
+    interaction = make_discord_interaction(guild=guild)
+    request = ScheduleRequest(
+        "movie night", "next friday at 8pm", "the treehouse", None
+    )
+    event = DiscordEvent(
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.SCHEDULE(request),
+    )
+
+    result = await handler.handle(event)
+
+    assert result is not None
+    assert result.content.kind is DiscordEvent.EventType.SCHEDULED
+    assert result.content.item is fake_scheduled_event
+    assert result._backing_interaction is interaction
+
+    guild.create_scheduled_event.assert_awaited_once()
+    _, kwargs = guild.create_scheduled_event.call_args
+    assert kwargs["entity_type"] == discord.EntityType.external
+    assert kwargs["location"] == "the treehouse"
+    assert kwargs["name"] == "Movie Night"
+
+
+async def test_schedule_command_with_no_guild_short_circuits():
+    handler = DiscordEventHandler(StubLanguageModel())
+    interaction = make_discord_interaction(guild=None)
+    request = ScheduleRequest(
+        "movie night", "next friday at 8pm", "the treehouse", None
+    )
+    event = DiscordEvent(
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.SCHEDULE(request),
+    )
+
+    result = await handler.handle(event)
+
     assert result is None
