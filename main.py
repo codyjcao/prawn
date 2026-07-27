@@ -10,12 +10,7 @@ from prawn.primitives import (
     ConcreteLanguageModelPrimitives,
     LanguageModelType
 )
-from prawn.discord import (
-    DiscordEvent, 
-    DiscordEventSource, 
-    DiscordEventHandler,
-)
-from prawn.managers import EventManager
+from prawn.discord import DiscordEventManager
 
 
 async def main() -> None:
@@ -26,15 +21,11 @@ async def main() -> None:
         openai_api_key
     ).make_language_model(model_type=LanguageModelType.GPT_5_4)
 
-    handler = DiscordEventHandler(language_model)
-
-    async with DiscordEventSource(bot_token=bot_token) as source:
-        manager = EventManager[DiscordEvent](
-            handler=handler,
-            source=source,
-            partition_key=lambda event: event.channel_id,
-        )
-        await manager.run_events_partitioned()
+    manager = DiscordEventManager(
+        language_model=language_model,
+        bot_token=bot_token,
+    )
+    await manager.run_events()
 
 
 if __name__ == "__main__":

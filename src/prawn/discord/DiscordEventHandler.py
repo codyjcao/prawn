@@ -1,22 +1,22 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from discord.abc import Messageable
+from discord.ext import commands
 
 from prawn.primitives import LanguageModel, EventHandler
 from prawn.sessions import LanguageModelSession
-
 
 from .commands import (
     handle_ask_command,
     handle_summarize_command,
     handle_schedule_command,
 )
-from .DiscordEvent import DiscordEvent
-from .DiscordHistoricalMessageChannel import DiscordHistoricalMessageChannel
+from .DiscordEvent import DiscordEvent, ScheduleResponse
+
 
 class DiscordEventHandler(EventHandler[DiscordEvent]):
-    def __init__(self, language_model: LanguageModel):
+    def __init__(self, language_model: LanguageModel, bot: commands.Bot):
+        self.__bot = bot
         self.__language_model = language_model
 
     def __new_session(self) -> LanguageModelSession:
@@ -31,7 +31,8 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
 
     async def handle(self, event: DiscordEvent) -> DiscordEvent | None:
         interaction = event._backing_interaction
-        channel = interaction.channel
+        guild_id = interaction.guild_id
+        channel_id = event.channel_id
 
         match event.content:
             case event.EventType(case=event.EventType.REPLY):
@@ -41,11 +42,9 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
                 case=event.EventType.SUMMARIZE_TIMEFRAME,
                 item=timeframe
             ):
-                if channel is None or not isinstance(channel, Messageable):
-                    # log something
-                    return None
                 response = await handle_summarize_command(
-                    channel=DiscordHistoricalMessageChannel(channel),
+                    bot=self.__bot,
+                    channel_id=channel_id,
                     author=event.creator,
                     timeframe=timeframe,
                     session=self.__new_session()
@@ -58,12 +57,9 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
                 case=event.EventType.QUESTION,
                 item=question
             ):
-                if channel is None or not isinstance(channel, Messageable):
-                    # log something
-                    return None
-
                 response = await handle_ask_command(
-                    channel=DiscordHistoricalMessageChannel(channel),
+                    bot=self.__bot,
+                    channel_id=channel_id,
                     author=event.creator,
                     question=question,
                     session=self.__new_session()
@@ -76,22 +72,25 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
                 case=event.EventType.SCHEDULE,
                 item=request,
             ):
-                if interaction.guild is None:
+                if guild_id is None:
                     # log something
                     return None
 
-                scheduled_event = await handle_schedule_command(
+                output = await handle_schedule_command(
                     request=request,
                     author=event.creator,
                     created_at=event.timestamp,
-                    guild=interaction.guild,
-                    session=self.__new_session()
+                    session=self.__new_session(),
+                )
+
+                response = ScheduleResponse(
+                    guild_id=guild_id,
+                    location=request.location,
+                    output=output,
                 )
                 return DiscordEvent(
                     interaction=interaction,
-                    event_type=DiscordEvent.EventType.SCHEDULED(
-                        scheduled_event
-                    )
+                    event_type=DiscordEvent.EventType.SCHEDULED(response)
                 )
             case _:
                 # log

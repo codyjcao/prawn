@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
+
 from prawn.managers.EventManager import EventManager
 
 
@@ -29,33 +31,6 @@ def make_outbound():
     return FakeEvent(channel=111, content="response")
 
 
-async def test_run_events_forwards_response_to_source():
-    outbound = make_outbound()
-    handler = MagicMock()
-    handler.handle = AsyncMock(return_value=outbound)
-
-    source = MagicMock()
-    source.send_outbound_event = AsyncMock()
-    source.events = lambda: _one_event(make_inbound())
-
-    await EventManager(handler=handler, source=source).run_events()
-
-    source.send_outbound_event.assert_called_once_with(outbound)
-
-
-async def test_run_events_skips_none_response():
-    handler = MagicMock()
-    handler.handle = AsyncMock(return_value=None)
-
-    source = MagicMock()
-    source.send_outbound_event = AsyncMock()
-    source.events = lambda: _one_event(make_inbound())
-
-    await EventManager(handler=handler, source=source).run_events()
-
-    source.send_outbound_event.assert_not_called()
-
-
 async def _one_event(event):
     yield event
 
@@ -63,6 +38,59 @@ async def _one_event(event):
 async def _events(*events):
     for event in events:
         yield event
+
+
+async def test_run_events_partitioned_forwards_response_to_sink():
+    outbound = make_outbound()
+    handler = MagicMock()
+    handler.handle = AsyncMock(return_value=outbound)
+
+    sink = MagicMock()
+    sink.push = AsyncMock()
+
+    manager = EventManager[FakeEvent](
+        handler=handler,
+        source=_one_event(make_inbound()),
+        sink=sink,
+        partition_key=lambda e: e.channel,
+    )
+    await manager.run_events_partitioned()
+    await asyncio.sleep(0)
+    await manager.stop()
+
+    sink.push.assert_called_once_with(outbound)
+
+
+async def test_run_events_partitioned_skips_none_response():
+    handler = MagicMock()
+    handler.handle = AsyncMock(return_value=None)
+
+    sink = MagicMock()
+    sink.push = AsyncMock()
+
+    manager = EventManager[FakeEvent](
+        handler=handler,
+        source=_one_event(make_inbound()),
+        sink=sink,
+        partition_key=lambda e: e.channel,
+    )
+    await manager.run_events_partitioned()
+    await asyncio.sleep(0)
+    await manager.stop()
+
+    sink.push.assert_not_called()
+
+
+async def test_run_events_partitioned_requires_partition_key():
+    handler = MagicMock()
+    sink = MagicMock()
+
+    manager = EventManager[FakeEvent](
+        handler=handler, source=_one_event(make_inbound()), sink=sink
+    )
+
+    with pytest.raises(ValueError, match="partition_key"):
+        await manager.run_events_partitioned()
 
 
 async def test_partitioned_dispatch_allows_concurrent_partitions():
@@ -87,14 +115,16 @@ async def test_partitioned_dispatch_allows_concurrent_partitions():
     handler = MagicMock()
     handler.handle = AsyncMock(side_effect=handle)
 
-    source = MagicMock()
-    source.send_outbound_event = AsyncMock()
+    sink = MagicMock()
+    sink.push = AsyncMock()
     event_a = make_inbound(channel=111)
     event_b = make_inbound(channel=222)
-    source.events = lambda: _events(event_a, event_b)
 
     manager = EventManager[FakeEvent](
-        handler=handler, source=source, partition_key=lambda e: e.channel
+        handler=handler,
+        source=_events(event_a, event_b),
+        sink=sink,
+        partition_key=lambda e: e.channel,
     )
 
     await manager.run_events_partitioned()
@@ -128,14 +158,16 @@ async def test_partitioned_dispatch_serializes_same_partition():
     handler = MagicMock()
     handler.handle = AsyncMock(side_effect=handle)
 
-    source = MagicMock()
-    source.send_outbound_event = AsyncMock()
+    sink = MagicMock()
+    sink.push = AsyncMock()
     event_first = make_inbound(channel=111, content="first")
     event_second = make_inbound(channel=111, content="second")
-    source.events = lambda: _events(event_first, event_second)
 
     manager = EventManager[FakeEvent](
-        handler=handler, source=source, partition_key=lambda e: e.channel
+        handler=handler,
+        source=_events(event_first, event_second),
+        sink=sink,
+        partition_key=lambda e: e.channel,
     )
 
     await manager.run_events_partitioned()

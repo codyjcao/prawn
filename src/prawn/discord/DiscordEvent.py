@@ -3,29 +3,51 @@
 
 __all__ = ("DiscordEvent", "ScheduleRequest")
 
-
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import NamedTuple
 
 import discord
+from pydantic import BaseModel
 
 from prawn.primitives import Event
 from prawn.util import TaggedEnum
 
 
 class ScheduleRequest(NamedTuple):
+    class Location(TaggedEnum):
+        VOICE = discord.VoiceChannel
+        STAGE = discord.StageChannel
+        OTHER = str
     what: str
     when: str
     # a voice/stage channel, or free text for "somewhere else"
-    location: discord.VoiceChannel | discord.StageChannel | str
+    location: Location
     description: str | None
+
+
+class ScheduledEventOutput(BaseModel):
+    name: str
+    description: str | None
+    start_time: datetime
+    duration_minutes: int
+
+    @property
+    def end_time(self) -> datetime:
+        return self.start_time + timedelta(minutes=self.duration_minutes)
+
+
+class ScheduleResponse(NamedTuple):
+    guild_id: int
+    # a voice/stage channel, or free text for "somewhere else"
+    location: ScheduleRequest.Location
+    output: ScheduledEventOutput
 
 
 class DiscordEvent(Event):
     class EventType(TaggedEnum):
         # from bot
         REPLY = str
-        SCHEDULED = discord.ScheduledEvent
+        SCHEDULED = ScheduleResponse
 
         # from discord member
         SUMMARIZE_TIMEFRAME = str | None # optional lookback window

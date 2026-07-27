@@ -1,9 +1,9 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from typing import Any
 from datetime import datetime, timedelta, timezone
 from enum import Enum
-from typing import Any
 
 from prawn.primitives import LanguageModel
 from prawn.protocols import HistoryFetchable, Message

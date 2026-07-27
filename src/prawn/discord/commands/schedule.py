@@ -2,20 +2,16 @@
 # -*- coding: utf-8 -*-
 
 import asyncio
-from datetime import datetime, timedelta
+from datetime import datetime
 
 import discord
-from pydantic import BaseModel
 
 from prawn.sessions import LanguageModelSession
-from prawn.discord.DiscordEvent import DiscordEvent, ScheduleRequest
-
-
-class ScheduledEventDraft(BaseModel):
-    name: str
-    description: str | None
-    start_time: datetime
-    duration_minutes: int
+from prawn.discord.DiscordEvent import (
+    DiscordEvent,
+    ScheduleRequest,
+    ScheduledEventOutput,
+)
 
 
 async def schedule(
@@ -28,11 +24,14 @@ async def schedule(
     queue: asyncio.Queue[DiscordEvent]
 ) -> None:
     # Discord bot handler registration function
-    resolved_location: discord.VoiceChannel | discord.StageChannel | str
+    resolved_location: ScheduleRequest.Location
     if channel is not None and location is None:
-        resolved_location = channel
+        if isinstance(channel, discord.VoiceChannel):
+            resolved_location = ScheduleRequest.Location.VOICE(channel)
+        elif isinstance(channel, discord.StageChannel):
+            resolved_location = ScheduleRequest.Location.STAGE(channel)
     elif location is not None and channel is None:
-        resolved_location = location
+        resolved_location = ScheduleRequest.Location.OTHER(location)
     else:
         await interaction.response.send_message(
             "Specify exactly one of `channel` or `location`.",
@@ -54,9 +53,8 @@ async def handle_schedule_command(
     request: ScheduleRequest,
     author: str,
     created_at: datetime,
-    guild: discord.Guild,
     session: LanguageModelSession,
-) -> discord.ScheduledEvent:
+) -> ScheduledEventOutput:
     await session.input(
         f"[{author}] Translate this into a scheduled event. The current "
         f"time is {created_at.isoformat()}. "
@@ -67,37 +65,4 @@ async def handle_schedule_command(
         "time above as the reference point. Estimate a reasonable "
         "duration_minutes if none is implied or given (default to 60)."
     )
-    draft = await session.output(ScheduledEventDraft)
-    end_time = draft.start_time + timedelta(minutes=draft.duration_minutes)
-
-    match request.location:
-        case discord.StageChannel() as channel:
-            return await guild.create_scheduled_event(
-                name=draft.name,
-                description=draft.description or "",
-                start_time=draft.start_time,
-                end_time=end_time,
-                entity_type=discord.EntityType.stage_instance,
-                channel=channel,
-                privacy_level=discord.PrivacyLevel.guild_only,
-            )
-        case discord.VoiceChannel() as channel:
-            return await guild.create_scheduled_event(
-                name=draft.name,
-                description=draft.description or "",
-                start_time=draft.start_time,
-                end_time=end_time,
-                entity_type=discord.EntityType.voice,
-                channel=channel,
-                privacy_level=discord.PrivacyLevel.guild_only,
-            )
-        case location:
-            return await guild.create_scheduled_event(
-                name=draft.name,
-                description=draft.description or "",
-                start_time=draft.start_time,
-                end_time=end_time,
-                entity_type=discord.EntityType.external,
-                location=location,
-                privacy_level=discord.PrivacyLevel.guild_only,
-            )
+    return await session.output(ScheduledEventOutput)
