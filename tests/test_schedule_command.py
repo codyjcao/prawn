@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
 
 import discord
@@ -15,7 +15,6 @@ from prawn.discord.commands.schedule import (
 from prawn.sessions import LanguageModelSession
 from tests.conftest import (
     StructuredStubLanguageModel,
-    make_discord_guild,
     make_discord_interaction,
 )
 
@@ -32,69 +31,25 @@ def _session() -> LanguageModelSession:
     return LanguageModelSession(StructuredStubLanguageModel(DRAFT))
 
 
-async def test_handle_schedule_command_voice_channel():
-    voice_channel = MagicMock(spec=discord.VoiceChannel)
-    guild = make_discord_guild()
+async def test_handle_schedule_command_resolves_output():
     request = ScheduleRequest(
-        "movie night", "next friday at 8pm", voice_channel, None
+        "movie night", "next friday at 8pm",
+        ScheduleRequest.Location.OTHER("the treehouse"), None,
     )
 
-    await handle_schedule_command(
+    output = await handle_schedule_command(
         request=request,
         author="Codes",
         created_at=CREATED_AT,
-        guild=guild,
         session=_session(),
     )
 
-    guild.create_scheduled_event.assert_awaited_once()
-    _, kwargs = guild.create_scheduled_event.call_args
-    assert kwargs["entity_type"] == discord.EntityType.voice
-    assert kwargs["channel"] is voice_channel
-    assert "location" not in kwargs
-
-
-async def test_handle_schedule_command_stage_channel():
-    stage_channel = MagicMock(spec=discord.StageChannel)
-    guild = make_discord_guild()
-    request = ScheduleRequest(
-        "movie night", "next friday at 8pm", stage_channel, None
+    assert output.name == "Movie Night"
+    assert output.description == "Watching movies"
+    assert output.start_time == datetime(
+        2026, 1, 2, 20, 0, 0, tzinfo=timezone.utc
     )
-
-    await handle_schedule_command(
-        request=request,
-        author="Codes",
-        created_at=CREATED_AT,
-        guild=guild,
-        session=_session(),
-    )
-
-    guild.create_scheduled_event.assert_awaited_once()
-    _, kwargs = guild.create_scheduled_event.call_args
-    assert kwargs["entity_type"] == discord.EntityType.stage_instance
-    assert kwargs["channel"] is stage_channel
-    assert "location" not in kwargs
-
-
-async def test_handle_schedule_command_external_location():
-    guild = make_discord_guild()
-    request = ScheduleRequest(
-        "movie night", "next friday at 8pm", "the treehouse", None
-    )
-
-    await handle_schedule_command(
-        request=request,
-        author="Codes",
-        created_at=CREATED_AT,
-        guild=guild,
-        session=_session(),
-    )
-
-    guild.create_scheduled_event.assert_awaited_once()
-    _, kwargs = guild.create_scheduled_event.call_args
-    assert kwargs["entity_type"] == discord.EntityType.external
-    assert kwargs["location"] == "the treehouse"
-    assert "channel" not in kwargs
+    assert output.end_time == output.start_time + timedelta(minutes=90)
 
 
 async def test_schedule_entry_rejects_neither_channel_nor_location():
@@ -126,7 +81,7 @@ async def test_schedule_entry_rejects_both_channel_and_location():
     assert queue.empty()
 
 
-async def test_schedule_entry_enqueues_with_channel():
+async def test_schedule_entry_enqueues_with_voice_channel():
     interaction = make_discord_interaction()
     queue: asyncio.Queue[DiscordEvent] = asyncio.Queue()
     voice_channel = MagicMock(spec=discord.VoiceChannel)
@@ -138,8 +93,28 @@ async def test_schedule_entry_enqueues_with_channel():
 
     interaction.response.defer.assert_awaited_once()
     event = await queue.get()
-    assert event.content.kind is DiscordEvent.EventType.SCHEDULE
-    assert event.content.item.location is voice_channel
+    assert event.type.kind is DiscordEvent.EventType.SCHEDULE
+    location = event.type.payload.location
+    assert location.kind is ScheduleRequest.Location.VOICE
+    assert location.payload is voice_channel
+
+
+async def test_schedule_entry_enqueues_with_stage_channel():
+    interaction = make_discord_interaction()
+    queue: asyncio.Queue[DiscordEvent] = asyncio.Queue()
+    stage_channel = MagicMock(spec=discord.StageChannel)
+
+    await schedule(
+        interaction, "movie night", "next friday at 8pm", stage_channel,
+        None, None, queue
+    )
+
+    interaction.response.defer.assert_awaited_once()
+    event = await queue.get()
+    assert event.type.kind is DiscordEvent.EventType.SCHEDULE
+    location = event.type.payload.location
+    assert location.kind is ScheduleRequest.Location.STAGE
+    assert location.payload is stage_channel
 
 
 async def test_schedule_entry_enqueues_with_location():
@@ -153,7 +128,8 @@ async def test_schedule_entry_enqueues_with_location():
 
     interaction.response.defer.assert_awaited_once()
     event = await queue.get()
-    assert event.content.kind is DiscordEvent.EventType.SCHEDULE
-    assert event.content.item == ScheduleRequest(
-        "movie night", "next friday at 8pm", "the treehouse", "bring snacks"
+    assert event.type.kind is DiscordEvent.EventType.SCHEDULE
+    assert event.type.payload == ScheduleRequest(
+        "movie night", "next friday at 8pm",
+        ScheduleRequest.Location.OTHER("the treehouse"), "bring snacks",
     )

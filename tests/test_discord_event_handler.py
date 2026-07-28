@@ -1,18 +1,14 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from unittest.mock import MagicMock
-
-import discord
-
 from prawn.primitives import LanguageModel
 from prawn.discord.DiscordEvent import DiscordEvent, ScheduleRequest
 from prawn.discord.DiscordEventHandler import DiscordEventHandler
 from tests.conftest import (
     StructuredStubLanguageModel,
     StubLanguageModel,
+    make_discord_bot,
     make_discord_channel,
-    make_discord_guild,
     make_discord_interaction,
 )
 
@@ -25,12 +21,11 @@ async def test_system_prompt_present_on_each_invoke():
             captured.append(list(context))
             return await super().invoke(context, **kwargs)
 
-    handler = DiscordEventHandler(RecordingModel())
-    channel = make_discord_channel([])
+    handler = DiscordEventHandler(RecordingModel(), make_discord_bot())
 
     for _ in range(2):
         event = DiscordEvent(
-            interaction=make_discord_interaction(channel=channel),
+            interaction=make_discord_interaction(),
             event_type=DiscordEvent.EventType.SUMMARIZE_TIMEFRAME(None),
         )
         await handler.handle(event)
@@ -52,15 +47,14 @@ async def test_sessions_are_not_shared_across_invocations():
             captured.append(list(context))
             return await super().invoke(context, **kwargs)
 
-    handler = DiscordEventHandler(RecordingModel())
-    channel = make_discord_channel([])
+    handler = DiscordEventHandler(RecordingModel(), make_discord_bot())
 
     first_event = DiscordEvent(
-        interaction=make_discord_interaction(channel=channel),
+        interaction=make_discord_interaction(),
         event_type=DiscordEvent.EventType.QUESTION("first question"),
     )
     second_event = DiscordEvent(
-        interaction=make_discord_interaction(channel=channel),
+        interaction=make_discord_interaction(),
         event_type=DiscordEvent.EventType.QUESTION("second question"),
     )
 
@@ -76,7 +70,7 @@ async def test_sessions_are_not_shared_across_invocations():
 
 
 async def test_reply_events_are_ignored():
-    handler = DiscordEventHandler(StubLanguageModel())
+    handler = DiscordEventHandler(StubLanguageModel(), make_discord_bot())
     interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
@@ -89,9 +83,8 @@ async def test_reply_events_are_ignored():
 
 
 async def test_responds_to_summarize_command():
-    handler = DiscordEventHandler(StubLanguageModel())
-    channel = make_discord_channel([])
-    interaction = make_discord_interaction(channel=channel)
+    handler = DiscordEventHandler(StubLanguageModel(), make_discord_bot())
+    interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
         event_type=DiscordEvent.EventType.SUMMARIZE_TIMEFRAME(
@@ -102,9 +95,9 @@ async def test_responds_to_summarize_command():
     result = await handler.handle(event)
 
     assert result is not None
-    assert result.content.kind is DiscordEvent.EventType.REPLY
+    assert result.type.kind is DiscordEvent.EventType.REPLY
     assert result._backing_interaction is interaction
-    assert result.content.item == "mock response"
+    assert result.type.payload == "mock response"
 
 
 async def test_summarize_command_gets_history_tool():
@@ -115,9 +108,9 @@ async def test_summarize_command_gets_history_tool():
             captured_tools.append(tools)
             return await super().invoke(context, tools=tools, **kwargs)
 
-    handler = DiscordEventHandler(RecordingModel())
-    channel = make_discord_channel([])
-    interaction = make_discord_interaction(channel=channel)
+    bot = make_discord_bot(channel=make_discord_channel([]))
+    handler = DiscordEventHandler(RecordingModel(), bot)
+    interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
         event_type=DiscordEvent.EventType.SUMMARIZE_TIMEFRAME(None),
@@ -130,7 +123,7 @@ async def test_summarize_command_gets_history_tool():
     assert captured_tools[0][0].name == "fetch_message_history"
 
 
-async def test_summarize_command_with_no_channel_short_circuits():
+async def test_summarize_command_with_non_messageable_channel():
     captured = []
 
     class RecordingModel(StubLanguageModel):
@@ -138,8 +131,11 @@ async def test_summarize_command_with_no_channel_short_circuits():
             captured.append(context)
             return await super().invoke(context, **kwargs)
 
-    handler = DiscordEventHandler(RecordingModel())
-    interaction = make_discord_interaction(channel=None)
+    # A channel that isn't Messageable (e.g. a category channel) - the
+    # command falls back to a plain text reply instead of a history tool.
+    bot = make_discord_bot(channel=object())
+    handler = DiscordEventHandler(RecordingModel(), bot)
+    interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
         event_type=DiscordEvent.EventType.SUMMARIZE_TIMEFRAME(None),
@@ -148,13 +144,14 @@ async def test_summarize_command_with_no_channel_short_circuits():
     result = await handler.handle(event)
 
     assert captured == []
-    assert result is None
+    assert result is not None
+    assert result.type.kind is DiscordEvent.EventType.REPLY
+    assert result.type.payload == "Channel does not have message history."
 
 
 async def test_responds_to_ask_command():
-    handler = DiscordEventHandler(StubLanguageModel())
-    channel = make_discord_channel([])
-    interaction = make_discord_interaction(channel=channel)
+    handler = DiscordEventHandler(StubLanguageModel(), make_discord_bot())
+    interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
         event_type=DiscordEvent.EventType.QUESTION(
@@ -165,9 +162,9 @@ async def test_responds_to_ask_command():
     result = await handler.handle(event)
 
     assert result is not None
-    assert result.content.kind is DiscordEvent.EventType.REPLY
+    assert result.type.kind is DiscordEvent.EventType.REPLY
     assert result._backing_interaction is interaction
-    assert result.content.item == "mock response"
+    assert result.type.payload == "mock response"
 
 
 async def test_ask_command_gets_history_tool():
@@ -178,9 +175,9 @@ async def test_ask_command_gets_history_tool():
             captured_tools.append(tools)
             return await super().invoke(context, tools=tools, **kwargs)
 
-    handler = DiscordEventHandler(RecordingModel())
-    channel = make_discord_channel([])
-    interaction = make_discord_interaction(channel=channel)
+    bot = make_discord_bot(channel=make_discord_channel([]))
+    handler = DiscordEventHandler(RecordingModel(), bot)
+    interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
         event_type=DiscordEvent.EventType.QUESTION("hm?"),
@@ -193,7 +190,7 @@ async def test_ask_command_gets_history_tool():
     assert captured_tools[0][0].name == "fetch_message_history"
 
 
-async def test_ask_command_with_no_channel_short_circuits():
+async def test_ask_command_with_non_messageable_channel():
     captured = []
 
     class RecordingModel(StubLanguageModel):
@@ -201,8 +198,9 @@ async def test_ask_command_with_no_channel_short_circuits():
             captured.append(context)
             return await super().invoke(context, **kwargs)
 
-    handler = DiscordEventHandler(RecordingModel())
-    interaction = make_discord_interaction(channel=None)
+    bot = make_discord_bot(channel=object())
+    handler = DiscordEventHandler(RecordingModel(), bot)
+    interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
         event_type=DiscordEvent.EventType.QUESTION("hm?"),
@@ -210,8 +208,9 @@ async def test_ask_command_with_no_channel_short_circuits():
 
     result = await handler.handle(event)
 
-    assert captured == []
-    assert result is None
+    assert len(captured) == 1
+    assert result is not None
+    assert result.type.payload == "mock response"
 
 
 async def test_responds_to_schedule_command():
@@ -221,14 +220,13 @@ async def test_responds_to_schedule_command():
             "description": "Watching movies",
             "start_time": "2026-01-02T20:00:00+00:00",
             "duration_minutes": 90,
-        })
+        }),
+        make_discord_bot(),
     )
-    guild = make_discord_guild()
-    fake_scheduled_event = MagicMock(spec=discord.ScheduledEvent)
-    guild.create_scheduled_event.return_value = fake_scheduled_event
-    interaction = make_discord_interaction(guild=guild)
+    interaction = make_discord_interaction()
     request = ScheduleRequest(
-        "movie night", "next friday at 8pm", "the treehouse", None
+        "movie night", "next friday at 8pm",
+        ScheduleRequest.Location.OTHER("the treehouse"), None,
     )
     event = DiscordEvent(
         interaction=interaction,
@@ -238,22 +236,23 @@ async def test_responds_to_schedule_command():
     result = await handler.handle(event)
 
     assert result is not None
-    assert result.content.kind is DiscordEvent.EventType.SCHEDULED
-    assert result.content.item is fake_scheduled_event
+    assert result.type.kind is DiscordEvent.EventType.SCHEDULED
     assert result._backing_interaction is interaction
 
-    guild.create_scheduled_event.assert_awaited_once()
-    _, kwargs = guild.create_scheduled_event.call_args
-    assert kwargs["entity_type"] == discord.EntityType.external
-    assert kwargs["location"] == "the treehouse"
-    assert kwargs["name"] == "Movie Night"
+    response = result.type.payload
+    assert response.guild_id == interaction.guild_id
+    assert response.output.name == "Movie Night"
+    assert response.output.description == "Watching movies"
+    assert response.location == request.location
 
 
 async def test_schedule_command_with_no_guild_short_circuits():
-    handler = DiscordEventHandler(StubLanguageModel())
-    interaction = make_discord_interaction(guild=None)
+    handler = DiscordEventHandler(StubLanguageModel(), make_discord_bot())
+    interaction = make_discord_interaction()
+    interaction.guild_id = None
     request = ScheduleRequest(
-        "movie night", "next friday at 8pm", "the treehouse", None
+        "movie night", "next friday at 8pm",
+        ScheduleRequest.Location.OTHER("the treehouse"), None,
     )
     event = DiscordEvent(
         interaction=interaction,

@@ -105,8 +105,8 @@ class LanguageModelSession:
                 for item in response:
                     match item.content:
                         case LanguageModel.ContextItem.Content(
-                            case=LanguageModel.ContextItem.Content.TOOL_CALL,
-                            item=(call_id, name, args),
+                            kind=LanguageModel.ContextItem.Content.TOOL_CALL,
+                            payload=(call_id, name, args),
                         ):
                             result = await tool_map[name].execute(args)
                             tool_results.append(
@@ -130,12 +130,12 @@ class LanguageModelSession:
                                         )
                                     )
                         case LanguageModel.ContextItem.Content(
-                            case=LanguageModel.ContextItem.Content.TEXT,
-                            item=text,
+                            kind=LanguageModel.ContextItem.Content.TEXT,
+                            payload=text,
                         ):
                             text_output = text
                         case LanguageModel.ContextItem.Content(
-                            case=LanguageModel.ContextItem.Content.METADATA
+                            kind=LanguageModel.ContextItem.Content.METADATA
                         ):
                             pass
                         case _:
@@ -249,19 +249,20 @@ iterations"
         for item in response:
             match item.content:
                 case LanguageModel.ContextItem.Content(
-                    case=LanguageModel.ContextItem.Content.TOOL_CALL,
-                    item=(id, name, args),
+                    kind=LanguageModel.ContextItem.Content.TOOL_CALL,
+                    payload=(_id, name, args),
                 ):
                     if tool_caller is not None:
-                        await tool_caller(id, name, args)
+                        await tool_caller(_id, name, args)
                 case LanguageModel.ContextItem.Content(
-                    case=LanguageModel.ContextItem.Content.TEXT, item=message
+                    kind=LanguageModel.ContextItem.Content.TEXT, 
+                    payload=message
                 ):
                     if message_handler is not None:
                         await message_handler(message)
                 case LanguageModel.ContextItem.Content(
-                    case=LanguageModel.ContextItem.Content.STRUCTURE,
-                    item=structure,
+                    kind=LanguageModel.ContextItem.Content.STRUCTURE,
+                    payload=structure,
                 ):
                     if output_schema is None:
                         raise ValueError
@@ -273,7 +274,7 @@ iterations"
                     if structure_handler is not None:
                         await structure_handler(validated)
                 case LanguageModel.ContextItem.Content(
-                    case=LanguageModel.ContextItem.Content.METADATA
+                    kind=LanguageModel.ContextItem.Content.METADATA
                 ):
                     continue
                 case _:

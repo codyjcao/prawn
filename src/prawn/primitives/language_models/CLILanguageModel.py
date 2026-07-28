@@ -58,17 +58,17 @@ class CLILanguageModel:
         print("\n=== Context ===")
         for item in context:
             match item.content:
-                case _Content(case=_Content.TEXT, item=text):
+                case _Content(kind=_Content.TEXT, payload=text):
                     print(f"[{item.role.name}] {text}")
-                case _Content(case=_Content.IMAGE_URL, item=url):
+                case _Content(kind=_Content.IMAGE_URL, payload=url):
                     print(f"[{item.role.name}] <image: {url}>")
-                case _Content(case=_Content.STRUCTURE, item=data):
+                case _Content(kind=_Content.STRUCTURE, payload=data):
                     print(f"[{item.role.name}] {json.dumps(data, indent=2)}")
-                case _Content(case=_Content.TOOL_CALL, item=(tc_id, fn_name, fn_args)):
+                case _Content(kind=_Content.TOOL_CALL, payload=(tc_id, fn_name, fn_args)):
                     print(f"[{item.role.name}] TOOL_CALL {fn_name}({fn_args}) [id={tc_id}]")
-                case _Content(case=_Content.TOOL_RESULT, item=(tc_id, result)):
+                case _Content(kind=_Content.TOOL_RESULT, payload=(tc_id, result)):
                     print(f"[TOOL] result={result} [id={tc_id}]")
-                case _Content(case=_Content.METADATA):
+                case _Content(kind=_Content.METADATA):
                     pass
 
         if tools:

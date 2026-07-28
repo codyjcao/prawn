@@ -4,6 +4,8 @@
 import asyncio
 
 import discord
+from discord.ext import commands
+from discord.abc import Messageable
 
 from prawn.sessions import LanguageModelSession
 from prawn.discord.DiscordEvent import DiscordEvent
@@ -12,6 +14,7 @@ from prawn.tools import FetchMessageHistoryTool
 from prawn.discord.DiscordHistoricalMessageChannel import (
     DiscordHistoricalMessageChannel,
 )
+
 
 async def ask(
     interaction: discord.Interaction,
@@ -28,15 +31,25 @@ async def ask(
 
 
 async def handle_ask_command(
-    channel: DiscordHistoricalMessageChannel,
+    bot: commands.Bot,
+    channel_id: int,
     author: str,
     question: str,
     session: LanguageModelSession,
 ) -> str:
     speaker = author
 
-    history_tool = FetchMessageHistoryTool(channel)
+    channel = bot.get_channel(channel_id)
+    if channel is None:
+        channel = await bot.fetch_channel(channel_id)
+    
+    if not isinstance(channel, Messageable):
+        await session.input(f"[{speaker}] {question}\n")
+        return await session.respond()
 
+    history_tool = FetchMessageHistoryTool(
+        DiscordHistoricalMessageChannel(channel)
+    )
     await session.input(
         f"[{speaker}] {question}\n\n"
         "If this references something discussed earlier in the "

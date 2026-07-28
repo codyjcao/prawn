@@ -5,6 +5,7 @@ from typing import Any, Literal, Annotated, cast
 from dataclasses import dataclass
 from enum import Enum
 import json
+from tagged_enum import TaggedEnum
 
 from pydantic import (
     PlainSerializer,
@@ -20,8 +21,6 @@ from openai.types.responses import (
     ResponseOutputMessage,
     Response,
 )
-
-from prawn.util import TaggedEnum
 
 from .LanguageModelPrimitives import LanguageModelType, LanguageModel
 
@@ -160,7 +159,7 @@ class OpenAILanguageModel(LanguageModel):
             temperature if self._supports_temperature_and_top_p else None
         )
         input_top_p = top_p if self._supports_temperature_and_top_p else None
-        input_tools: list[dict[str, Any]] = (
+        input_tools: list[dict[str, Any]] | None = (
             [self._serialize_tool(tool) for tool in tools]
             if tools is not None
             else []
@@ -253,7 +252,7 @@ class OpenAILanguageModel(LanguageModel):
     ) -> dict[str, Any]:
         match item.content:
             case LanguageModel.ContextItem.Content(
-                case=LanguageModel.ContextItem.Content.IMAGE_URL
+                kind=LanguageModel.ContextItem.Content.IMAGE_URL
             ) if not self.supports_images:
                 raise ValueError(f"{self._model_type} does not support \
 images: {item.content}")
@@ -333,10 +332,10 @@ class OpenAIContextItem(LanguageModel.ContextItem):
     @property
     def content(self) -> LanguageModel.ContextItem.Content:
         match self.__backing_item:
-            case self.BackingItem(case=self.BackingItem.CUSTOM, item=content):
+            case self.BackingItem(kind=self.BackingItem.CUSTOM, payload=content):
                 return content
             case self.BackingItem(
-                case=self.BackingItem.TEXT_MESSAGE, item=message
+                kind=self.BackingItem.TEXT_MESSAGE, payload=message
             ):
                 if isinstance(message.content, str):
                     content = message.content
@@ -344,7 +343,7 @@ class OpenAIContextItem(LanguageModel.ContextItem):
                     content = message.content[0].text
                 return LanguageModel.ContextItem.Content.TEXT(content)
             case self.BackingItem(
-                case=self.BackingItem.STRUCTURE_MESSAGE, item=message
+                kind=self.BackingItem.STRUCTURE_MESSAGE, payload=message
             ):
                 if isinstance(message.content, str):
                     content = message.content
@@ -355,7 +354,7 @@ class OpenAIContextItem(LanguageModel.ContextItem):
                     parsed_output
                 )
             case self.BackingItem(
-                case=self.BackingItem.TOOL_CALL, item=tool_call
+                kind=self.BackingItem.TOOL_CALL, payload=tool_call
             ):
                 return LanguageModel.ContextItem.Content.TOOL_CALL(
                     (
@@ -364,42 +363,45 @@ class OpenAIContextItem(LanguageModel.ContextItem):
                         json.loads(tool_call.arguments),
                     )
                 )
-            case self.BackingItem(case=self.BackingItem.REASONING):
+            case self.BackingItem(kind=self.BackingItem.REASONING):
                 return LanguageModel.ContextItem.Content.METADATA()
-            case self.BackingItem(case=self.BackingItem.WEB_SEARCH_CALL):
+            case self.BackingItem(kind=self.BackingItem.WEB_SEARCH_CALL):
                 return LanguageModel.ContextItem.Content.METADATA()
             case _:
                 raise ValueError
 
     def _dictionary_representation(self) -> dict[str, Any]:
         match self.__backing_item:
-            case self.BackingItem(case=self.BackingItem.CUSTOM, item=content):
+            case self.BackingItem(
+                kind=self.BackingItem.CUSTOM, 
+                payload=content
+            ):
                 openai_role = self.__role_to_openai_role(self.__role)
                 match content:
                     case LanguageModel.ContextItem.Content(
-                        case=LanguageModel.ContextItem.Content.TEXT,
-                        item=message,
+                        kind=LanguageModel.ContextItem.Content.TEXT,
+                        payload=message,
                     ):
                         model = OpenAIContextItem.__make_text_message(
                             message, openai_role
                         )
                     case LanguageModel.ContextItem.Content(
-                        case=LanguageModel.ContextItem.Content.IMAGE_URL,
-                        item=url,
+                        kind=LanguageModel.ContextItem.Content.IMAGE_URL,
+                        payload=url,
                     ):
                         model = OpenAIContextItem.__make_image_message(
                             url, openai_role
                         )
                     case LanguageModel.ContextItem.Content(
-                        case=LanguageModel.ContextItem.Content.STRUCTURE,
-                        item=structure,
+                        kind=LanguageModel.ContextItem.Content.STRUCTURE,
+                        payload=structure,
                     ):
                         model = OpenAIContextItem.__make_text_message(
                             json.dumps(structure), openai_role
                         )
                     case LanguageModel.ContextItem.Content(
-                        case=LanguageModel.ContextItem.Content.TOOL_CALL,
-                        item=(id, name, args),
+                        kind=LanguageModel.ContextItem.Content.TOOL_CALL,
+                        payload=(id, name, args),
                     ):
                         # TODO: log warning; we shouldn't get here
                         model = ResponseFunctionToolCall(
@@ -409,34 +411,34 @@ class OpenAIContextItem(LanguageModel.ContextItem):
                             arguments=json.dumps(args),
                         )
                     case LanguageModel.ContextItem.Content(
-                        case=LanguageModel.ContextItem.Content.TOOL_RESULT,
-                        item=(id, payload),
+                        kind=LanguageModel.ContextItem.Content.TOOL_RESULT,
+                        payload=(id, payload),
                     ):
                         model = OpenAIResponsesToolResult(
                             call_id=id, output=json.dumps(payload)
                         )
                     case LanguageModel.ContextItem.Content(
-                        case=LanguageModel.ContextItem.Content.METADATA
+                        kind=LanguageModel.ContextItem.Content.METADATA
                     ):
                         raise ValueError
                     case _:
                         raise ValueError
             case self.BackingItem(
-                case=self.BackingItem.TEXT_MESSAGE, item=message
+                kind=self.BackingItem.TEXT_MESSAGE, payload=message
             ) | self.BackingItem(
-                case=self.BackingItem.STRUCTURE_MESSAGE, item=message
+                kind=self.BackingItem.STRUCTURE_MESSAGE, payload=message
             ):
                 model = cast(ResponseOutputMessage, message)
             case self.BackingItem(
-                case=self.BackingItem.TOOL_CALL, item=tool_call
+                kind=self.BackingItem.TOOL_CALL, payload=tool_call
             ):
                 model = cast(ResponseFunctionToolCall, tool_call)
             case self.BackingItem(
-                case=self.BackingItem.WEB_SEARCH_CALL, item=web_search_call
+                kind=self.BackingItem.WEB_SEARCH_CALL, payload=web_search_call
             ):
                 model = cast(ResponseFunctionWebSearch, web_search_call)
             case self.BackingItem(
-                case=self.BackingItem.REASONING, item=reasoning
+                kind=self.BackingItem.REASONING, payload=reasoning
             ):
                 model = cast(ResponseReasoningItem, reasoning)
                 # ⚠ HACK ⚠

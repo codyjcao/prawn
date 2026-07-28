@@ -4,34 +4,26 @@
 __all__ = ("EventManager",)
 
 import asyncio
-from typing import Callable, Hashable
+from typing import Callable, Hashable, AsyncIterable
 
-from prawn.primitives import (
-    EventHandler,
-    EventSource,
-    Event,
-)
+from prawn.protocols import AsyncPushable
+from prawn.primitives import EventHandler, Event
 
 
 class EventManager[TypedEvent: Event]:
     def __init__(
         self,
         handler: EventHandler[TypedEvent],
-        source: EventSource[TypedEvent],
+        source: AsyncIterable[TypedEvent],
+        sink: AsyncPushable[TypedEvent],
         partition_key: Callable[[TypedEvent], Hashable] | None = None,
     ):
         self.__handler = handler
         self.__source = source
+        self.__sink = sink
         self.__partition_key = partition_key
         self.__queues: dict[Hashable, asyncio.Queue[TypedEvent]] = {}
         self.__workers: dict[Hashable, asyncio.Task[None]] = {}
-
-    async def run_events(self) -> None:
-        async for event in self.__source.events():
-            response = await self.__handler.handle(event)
-            if response is None:
-                continue
-            await self.__source.send_outbound_event(response)
 
     # Routes each event into a queue keyed by `partition_key(event)`, with
     # exactly one worker task draining each queue. Different partitions run
@@ -42,8 +34,7 @@ class EventManager[TypedEvent: Event]:
             raise ValueError(
                 "run_events_partitioned() requires a partition_key function"
             )
-
-        async for event in self.__source.events():
+        async for event in self.__source:
             key = self.__partition_key(event)
             if key not in self.__queues:
                 queue: asyncio.Queue[TypedEvent] = asyncio.Queue()
@@ -59,7 +50,7 @@ class EventManager[TypedEvent: Event]:
             try:
                 response = await self.__handler.handle(event)
                 if response is not None:
-                    await self.__source.send_outbound_event(response)
+                    await self.__sink.push(response)
             except Exception:
                 # log and keep this partition's worker alive; an uncaught
                 # exception here would silently kill the worker while the

@@ -3,8 +3,7 @@
 
 from typing import Protocol, NamedTuple, Type, Any, runtime_checkable
 from enum import Enum, auto
-
-from prawn.util import TaggedEnum
+from tagged_enum import TaggedEnum
 
 
 class LanguageModelType(Enum):

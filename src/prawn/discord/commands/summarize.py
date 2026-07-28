@@ -4,6 +4,8 @@
 import asyncio
 
 import discord
+from discord.ext import commands
+from discord.abc import Messageable
 
 from prawn.tools import FetchMessageHistoryTool
 from prawn.sessions import LanguageModelSession
@@ -12,6 +14,7 @@ from prawn.discord.DiscordEvent import DiscordEvent
 from prawn.discord.DiscordHistoricalMessageChannel import (
     DiscordHistoricalMessageChannel
 )
+
 
 async def summarize(
     interaction: discord.Interaction,
@@ -28,16 +31,24 @@ async def summarize(
 
 
 async def handle_summarize_command(
-    channel: DiscordHistoricalMessageChannel,
+    bot: commands.Bot,
+    channel_id: int,
     author: str,
     timeframe: str | None,
     session: LanguageModelSession,
 ) -> str:
     speaker = author or "`NO AUTHOR`"
 
-    # Constructed per-invocation, not a shared singleton, since each
-    # invocation has a different channel.
-    history_tool = FetchMessageHistoryTool(channel=channel)
+    channel = bot.get_channel(channel_id)
+    if channel is None:
+        channel = await bot.fetch_channel(channel_id)
+
+    if not isinstance(channel, Messageable):
+        return "Channel does not have message history."
+
+    history_tool = FetchMessageHistoryTool(
+        channel=DiscordHistoricalMessageChannel(channel)
+    )
     timeframe = timeframe or (
         "not specified - use your judgment, default to the last "
         "hour or so"
