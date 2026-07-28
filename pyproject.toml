@@ -9,6 +9,7 @@ dependencies = [
     "openai>=2.41.1",
     "pydantic>=2.13.4",
     "python-dotenv>=1.2.2",
+    "tagged-enum>=1.0.0",
 ]
 
 [project.optional-dependencies]
@@ -19,7 +20,7 @@ dev = [
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
-pythonpath = ["."]
+pythonpath = [".", "src"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

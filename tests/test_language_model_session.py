@@ -47,7 +47,9 @@ def tool_call_item(
 ) -> MockContextItem:
     return MockContextItem(
         role=LanguageModel.ContextItem.Role.ASSISTANT,
-        content=LanguageModel.ContextItem.Content.TOOL_CALL((call_id, name, args)),
+        content=LanguageModel.ContextItem.Content.TOOL_CALL(
+            (call_id, name, args)
+        ),
     )
 
 
@@ -188,7 +190,7 @@ async def test_respond_injects_tool_image_urls_into_next_context():
         item for item in captured[1]
         if item.content.kind is LanguageModel.ContextItem.Content.IMAGE_URL
     ]
-    assert [item.content.item for item in image_items] == [
+    assert [item.content.payload for item in image_items] == [
         "http://img/1.png", "http://img/2.png"
     ]
     assert all(

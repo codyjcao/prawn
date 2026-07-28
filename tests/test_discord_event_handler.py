@@ -95,9 +95,9 @@ async def test_responds_to_summarize_command():
     result = await handler.handle(event)
 
     assert result is not None
-    assert result.content.kind is DiscordEvent.EventType.REPLY
+    assert result.type.kind is DiscordEvent.EventType.REPLY
     assert result._backing_interaction is interaction
-    assert result.content.item == "mock response"
+    assert result.type.payload == "mock response"
 
 
 async def test_summarize_command_gets_history_tool():
@@ -145,8 +145,8 @@ async def test_summarize_command_with_non_messageable_channel():
 
     assert captured == []
     assert result is not None
-    assert result.content.kind is DiscordEvent.EventType.REPLY
-    assert result.content.item == "Channel does not have message history."
+    assert result.type.kind is DiscordEvent.EventType.REPLY
+    assert result.type.payload == "Channel does not have message history."
 
 
 async def test_responds_to_ask_command():
@@ -162,9 +162,9 @@ async def test_responds_to_ask_command():
     result = await handler.handle(event)
 
     assert result is not None
-    assert result.content.kind is DiscordEvent.EventType.REPLY
+    assert result.type.kind is DiscordEvent.EventType.REPLY
     assert result._backing_interaction is interaction
-    assert result.content.item == "mock response"
+    assert result.type.payload == "mock response"
 
 
 async def test_ask_command_gets_history_tool():
@@ -210,7 +210,7 @@ async def test_ask_command_with_non_messageable_channel():
 
     assert len(captured) == 1
     assert result is not None
-    assert result.content.item == "mock response"
+    assert result.type.payload == "mock response"
 
 
 async def test_responds_to_schedule_command():
@@ -236,10 +236,10 @@ async def test_responds_to_schedule_command():
     result = await handler.handle(event)
 
     assert result is not None
-    assert result.content.kind is DiscordEvent.EventType.SCHEDULED
+    assert result.type.kind is DiscordEvent.EventType.SCHEDULED
     assert result._backing_interaction is interaction
 
-    response = result.content.item
+    response = result.type.payload
     assert response.guild_id == interaction.guild_id
     assert response.output.name == "Movie Night"
     assert response.output.description == "Watching movies"

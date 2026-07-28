@@ -17,18 +17,18 @@ from prawn.managers.EventManager import EventManager
 @dataclass
 class FakeEvent:
     channel: int
-    content: Any = None
+    type: Any = None
     timestamp: datetime = field(
         default_factory=lambda: datetime(2026, 1, 1, tzinfo=timezone.utc)
     )
 
 
 def make_inbound(channel=111, content="hi"):
-    return FakeEvent(channel=channel, content=content)
+    return FakeEvent(channel=channel, type=content)
 
 
 def make_outbound():
-    return FakeEvent(channel=111, content="response")
+    return FakeEvent(channel=111, type="response")
 
 
 async def _one_event(event):
@@ -145,7 +145,7 @@ async def test_partitioned_dispatch_serializes_same_partition():
     release_first = asyncio.Event()
 
     async def handle(event):
-        if event.content == "first":
+        if event.type == "first":
             order.append("first-start")
             first_started.set()
             await release_first.wait()

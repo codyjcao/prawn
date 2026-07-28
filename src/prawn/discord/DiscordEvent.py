@@ -5,12 +5,12 @@ __all__ = ("DiscordEvent", "ScheduleRequest")
 
 from datetime import datetime, timedelta, timezone
 from typing import NamedTuple
+from tagged_enum import TaggedEnum
 
 import discord
 from pydantic import BaseModel
 
 from prawn.primitives import Event
-from prawn.util import TaggedEnum
 
 
 class ScheduleRequest(NamedTuple):
@@ -61,8 +61,8 @@ class DiscordEvent(Event):
         event_type: EventType,
     ):
         match event_type:
-            case (self.EventType(case=self.EventType.REPLY)
-                  | self.EventType(case=self.EventType.SCHEDULED)):
+            case (self.EventType(kind=self.EventType.REPLY)
+                  | self.EventType(kind=self.EventType.SCHEDULED)):
                 self.__timestamp = datetime.now(timezone.utc)
             case _:
                 self.__timestamp = interaction.created_at
@@ -75,7 +75,7 @@ class DiscordEvent(Event):
         return self.__timestamp
 
     @property
-    def content(self) -> EventType:
+    def type(self) -> EventType:
         return self.__event_type
 
     @property

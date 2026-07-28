@@ -413,6 +413,7 @@ dependencies = [
     { name = "openai" },
     { name = "pydantic" },
     { name = "python-dotenv" },
+    { name = "tagged-enum" },
 ]
 
 [package.optional-dependencies]
@@ -429,6 +430,7 @@ requires-dist = [
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.24" },
     { name = "python-dotenv", specifier = ">=1.2.2" },
+    { name = "tagged-enum", specifier = ">=1.0.0" },
 ]
 provides-extras = ["dev"]
 
@@ -584,6 +586,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/a2/87/a6771e1546d97e7e041b6ae58d80074f81b7d5121207425c964ddf5cfdbd/sniffio-1.3.1.tar.gz", hash = "sha256:f4324edc670a0f49750a81b895f35c3adb843cca46f0530f79fc1babb23789dc", size = 20372, upload-time = "2024-02-25T23:20:04.057Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e9/44/75a9c9421471a6c4805dbf2356f7c181a29c1879239abab1ea2cc8f38b40/sniffio-1.3.1-py3-none-any.whl", hash = "sha256:2f6da418d1f1e0fddd844478f41680e794e6051915791a034ff65e5f100525a2", size = 10235, upload-time = "2024-02-25T23:20:01.196Z" },
+]
+
+[[package]]
+name = "tagged-enum"
+version = "1.0.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/19/40/79715b7080884b23345a8bcbe9a01c269c901f446af515d73c318eed6db0/tagged_enum-1.0.0.tar.gz", hash = "sha256:15f717d4e28b0e5694ba078d7e10017412a4bc9ffbd2b07a89db9d11eda5a3b2", size = 14080, upload-time = "2026-07-28T00:46:01.848Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f7/56/8e2c36d515d3cb5ce6a4c8427ec6240f8c568f137539348be599db2ad9af/tagged_enum-1.0.0-py3-none-any.whl", hash = "sha256:94baa9792693dae9862c52c952423babb679a83175e6ed9b0aa6b97650063bc1", size = 8004, upload-time = "2026-07-28T00:46:00.621Z" },
 ]
 
 [[package]]

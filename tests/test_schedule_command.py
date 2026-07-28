@@ -93,10 +93,10 @@ async def test_schedule_entry_enqueues_with_voice_channel():
 
     interaction.response.defer.assert_awaited_once()
     event = await queue.get()
-    assert event.content.kind is DiscordEvent.EventType.SCHEDULE
-    location = event.content.item.location
+    assert event.type.kind is DiscordEvent.EventType.SCHEDULE
+    location = event.type.payload.location
     assert location.kind is ScheduleRequest.Location.VOICE
-    assert location.item is voice_channel
+    assert location.payload is voice_channel
 
 
 async def test_schedule_entry_enqueues_with_stage_channel():
@@ -111,10 +111,10 @@ async def test_schedule_entry_enqueues_with_stage_channel():
 
     interaction.response.defer.assert_awaited_once()
     event = await queue.get()
-    assert event.content.kind is DiscordEvent.EventType.SCHEDULE
-    location = event.content.item.location
+    assert event.type.kind is DiscordEvent.EventType.SCHEDULE
+    location = event.type.payload.location
     assert location.kind is ScheduleRequest.Location.STAGE
-    assert location.item is stage_channel
+    assert location.payload is stage_channel
 
 
 async def test_schedule_entry_enqueues_with_location():
@@ -128,8 +128,8 @@ async def test_schedule_entry_enqueues_with_location():
 
     interaction.response.defer.assert_awaited_once()
     event = await queue.get()
-    assert event.content.kind is DiscordEvent.EventType.SCHEDULE
-    assert event.content.item == ScheduleRequest(
+    assert event.type.kind is DiscordEvent.EventType.SCHEDULE
+    assert event.type.payload == ScheduleRequest(
         "movie night", "next friday at 8pm",
         ScheduleRequest.Location.OTHER("the treehouse"), "bring snacks",
     )

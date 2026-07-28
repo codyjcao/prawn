@@ -31,16 +31,15 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
 
     async def handle(self, event: DiscordEvent) -> DiscordEvent | None:
         interaction = event._backing_interaction
-        guild_id = interaction.guild_id
         channel_id = event.channel_id
 
-        match event.content:
-            case event.EventType(case=event.EventType.REPLY):
+        match event.type:
+            case event.EventType(kind=event.EventType.REPLY):
                 # log something, we should not be handling REPLY responses
                 return None
             case event.EventType(
-                case=event.EventType.SUMMARIZE_TIMEFRAME,
-                item=timeframe
+                kind=event.EventType.SUMMARIZE_TIMEFRAME,
+                payload=timeframe
             ):
                 response = await handle_summarize_command(
                     bot=self.__bot,
@@ -54,8 +53,8 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
                     event_type=DiscordEvent.EventType.REPLY(response)
                 )
             case event.EventType(
-                case=event.EventType.QUESTION,
-                item=question
+                kind=event.EventType.QUESTION,
+                payload=question
             ):
                 response = await handle_ask_command(
                     bot=self.__bot,
@@ -69,9 +68,10 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
                     event_type=DiscordEvent.EventType.REPLY(response)
                 )
             case event.EventType(
-                case=event.EventType.SCHEDULE,
-                item=request,
+                kind=event.EventType.SCHEDULE,
+                payload=request,
             ):
+                guild_id = interaction.guild_id
                 if guild_id is None:
                     # log something
                     return None

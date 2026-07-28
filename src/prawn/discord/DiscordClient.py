@@ -51,15 +51,15 @@ class DiscordClient(
             yield await self.__queue.get()
 
     async def push(self, item: DiscordEvent):
-        match item.content:
+        match item.type:
             case DiscordEvent.EventType(
-                case=DiscordEvent.EventType.REPLY,
-                item=reply
+                kind=DiscordEvent.EventType.REPLY,
+                payload=reply
             ):
                 await item._backing_interaction.followup.send(reply)
             case DiscordEvent.EventType(
-                case=DiscordEvent.EventType.SCHEDULED,
-                item=schedule_response
+                kind=DiscordEvent.EventType.SCHEDULED,
+                payload=schedule_response
             ):
                 scheduled_event = await self.__push_scheduled_event(
                     schedule_response
@@ -69,9 +69,10 @@ class DiscordClient(
                     f"{scheduled_event.url}"
                 )
             case _:
+                # log something instead of raise?
                 raise ValueError(
                     f"send_item does not support outbound "
-                    f"events of type {item.content.case.name}"
+                    f"events of type {item.type.name}"
                 )
     
     @property
@@ -188,8 +189,8 @@ class DiscordClient(
         output = response.output
         match response.location:
             case ScheduleRequest.Location(
-                case=ScheduleRequest.Location.STAGE,
-                item=channel
+                kind=ScheduleRequest.Location.STAGE,
+                payload=channel
             ):
                 return await guild.create_scheduled_event(
                     name=output.name,
@@ -201,8 +202,8 @@ class DiscordClient(
                     privacy_level=discord.PrivacyLevel.guild_only,
                 )
             case ScheduleRequest.Location(
-                case=ScheduleRequest.Location.VOICE,
-                item=channel
+                kind=ScheduleRequest.Location.VOICE,
+                payload=channel
             ):
                 return await guild.create_scheduled_event(
                     name=output.name,
@@ -214,8 +215,8 @@ class DiscordClient(
                     privacy_level=discord.PrivacyLevel.guild_only,
                 )
             case ScheduleRequest.Location(
-                case=ScheduleRequest.Location.OTHER,
-                item=event_location
+                kind=ScheduleRequest.Location.OTHER,
+                payload=event_location
             ):
                 return await guild.create_scheduled_event(
                     name=output.name,
