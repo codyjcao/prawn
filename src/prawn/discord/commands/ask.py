@@ -39,7 +39,10 @@ async def handle_ask_command(
 ) -> str:
     speaker = author
 
-    channel = await bot.fetch_channel(channel_id)
+    channel = bot.get_channel(channel_id)
+    if channel is None:
+        channel = await bot.fetch_channel(channel_id)
+    
     if not isinstance(channel, Messageable):
         await session.input(f"[{speaker}] {question}\n")
         return await session.respond()

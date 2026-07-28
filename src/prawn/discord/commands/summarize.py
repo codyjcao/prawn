@@ -39,9 +39,9 @@ async def handle_summarize_command(
 ) -> str:
     speaker = author or "`NO AUTHOR`"
 
-    # Constructed per-invocation, not a shared singleton, since each
-    # invocation has a different channel.
-    channel = await bot.fetch_channel(channel_id)
+    channel = bot.get_channel(channel_id)
+    if channel is None:
+        channel = await bot.fetch_channel(channel_id)
 
     if not isinstance(channel, Messageable):
         return "Channel does not have message history."

@@ -23,16 +23,10 @@ class DiscordEventManager:
         intents: discord.Intents | None = None
     ) -> None:
         self.__language_model = language_model
-
-        self._bot_token = bot_token
-        self._name = name
-        # A guild-scoped sync propagates instantly (good for dev); a global
-        # sync (guild_id=None) propagates to every guild but can take up to
-        # ~1hr to show up.
         intents = intents or discord.Intents.default()
         self.__client = DiscordClient(
             bot_token=bot_token,
-            intents=intents or discord.Intents.default(),
+            intents=intents,
             name=name,
             guild_id=guild_id
         )
