@@ -3,9 +3,7 @@
 
 from datetime import datetime, timezone
 
-from prawn.discord.DiscordHistoricalMessageChannel import (
-    DiscordHistoricalMessageChannel,
-)
+from prawn.discord.adapters import DiscordHistoricalMessageChannel
 from tests.conftest import make_discord_channel, make_discord_message
 
 

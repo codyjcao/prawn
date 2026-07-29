@@ -1,11 +1,14 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+import discord
 from discord.ext import commands
+from discord.abc import Messageable
 
 from prawn.primitives import LanguageModel, EventHandler
 from prawn.sessions import LanguageModelSession
 
+from .adapters import MessageableChannelFetcher
 from .commands import (
     handle_ask_command,
     handle_summarize_command,
@@ -16,8 +19,14 @@ from .DiscordEvent import DiscordEvent, ScheduleResponse
 
 class DiscordEventHandler(EventHandler[DiscordEvent]):
     def __init__(self, language_model: LanguageModel, bot: commands.Bot):
-        self.__bot = bot
         self.__language_model = language_model
+        self.__channel_fetcher = MessageableChannelFetcher(bot)
+
+    async def __fetch_channel(self, channel_id: int) -> Messageable | None:
+        try:
+            return await self.__channel_fetcher.fetch(channel_id)
+        except (ValueError, discord.DiscordException):
+            return None
 
     def __new_session(self) -> LanguageModelSession:
         system_context_item = self.__language_model.make_context_item(
@@ -41,9 +50,17 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
                 kind=event.EventType.SUMMARIZE_TIMEFRAME,
                 payload=timeframe
             ):
+                channel = await self.__fetch_channel(channel_id)
+                if channel is None:
+                    return DiscordEvent(
+                        interaction=interaction,
+                        event_type=DiscordEvent.EventType.REPLY(
+                            "Channel does not have message history."
+                        )
+                    )
+
                 response = await handle_summarize_command(
-                    bot=self.__bot,
-                    channel_id=channel_id,
+                    channel=channel,
                     author=event.creator,
                     timeframe=timeframe,
                     session=self.__new_session()
@@ -56,9 +73,9 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
                 kind=event.EventType.QUESTION,
                 payload=question
             ):
+                channel = await self.__fetch_channel(channel_id)
                 response = await handle_ask_command(
-                    bot=self.__bot,
-                    channel_id=channel_id,
+                    channel=channel,
                     author=event.creator,
                     question=question,
                     session=self.__new_session()
