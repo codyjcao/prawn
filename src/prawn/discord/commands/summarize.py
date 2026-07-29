@@ -4,16 +4,13 @@
 import asyncio
 
 import discord
-from discord.ext import commands
 from discord.abc import Messageable
 
 from prawn.tools import FetchMessageHistoryTool
 from prawn.sessions import LanguageModelSession
 
 from prawn.discord.DiscordEvent import DiscordEvent
-from prawn.discord.DiscordHistoricalMessageChannel import (
-    DiscordHistoricalMessageChannel
-)
+from prawn.discord.adapters import DiscordHistoricalMessageChannel
 
 
 async def summarize(
@@ -31,20 +28,12 @@ async def summarize(
 
 
 async def handle_summarize_command(
-    bot: commands.Bot,
-    channel_id: int,
+    channel: Messageable,
     author: str,
     timeframe: str | None,
     session: LanguageModelSession,
 ) -> str:
     speaker = author or "`NO AUTHOR`"
-
-    channel = bot.get_channel(channel_id)
-    if channel is None:
-        channel = await bot.fetch_channel(channel_id)
-
-    if not isinstance(channel, Messageable):
-        return "Channel does not have message history."
 
     history_tool = FetchMessageHistoryTool(
         channel=DiscordHistoricalMessageChannel(channel)

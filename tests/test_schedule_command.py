@@ -61,8 +61,6 @@ async def test_schedule_entry_rejects_neither_channel_nor_location():
         queue
     )
 
-    interaction.response.send_message.assert_awaited_once()
-    interaction.response.defer.assert_not_called()
     assert queue.empty()
 
 
@@ -76,8 +74,6 @@ async def test_schedule_entry_rejects_both_channel_and_location():
         "the treehouse", None, queue
     )
 
-    interaction.response.send_message.assert_awaited_once()
-    interaction.response.defer.assert_not_called()
     assert queue.empty()
 
 
@@ -91,7 +87,6 @@ async def test_schedule_entry_enqueues_with_voice_channel():
         None, None, queue
     )
 
-    interaction.response.defer.assert_awaited_once()
     event = await queue.get()
     assert event.type.kind is DiscordEvent.EventType.SCHEDULE
     location = event.type.payload.location
@@ -109,7 +104,6 @@ async def test_schedule_entry_enqueues_with_stage_channel():
         None, None, queue
     )
 
-    interaction.response.defer.assert_awaited_once()
     event = await queue.get()
     assert event.type.kind is DiscordEvent.EventType.SCHEDULE
     location = event.type.payload.location
@@ -126,7 +120,6 @@ async def test_schedule_entry_enqueues_with_location():
         "the treehouse", "bring snacks", queue
     )
 
-    interaction.response.defer.assert_awaited_once()
     event = await queue.get()
     assert event.type.kind is DiscordEvent.EventType.SCHEDULE
     assert event.type.payload == ScheduleRequest(

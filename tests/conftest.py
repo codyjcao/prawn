@@ -170,5 +170,6 @@ def make_discord_bot(channel=_UNSET) -> MagicMock:
     instead of holding onto live objects."""
     bot = MagicMock()
     resolved_channel = make_discord_channel([]) if channel is _UNSET else channel
+    bot.get_channel = MagicMock(return_value=None)
     bot.fetch_channel = AsyncMock(return_value=resolved_channel)
     return bot
