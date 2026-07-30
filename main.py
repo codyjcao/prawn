@@ -2,8 +2,10 @@
 # -*- coding: utf-8 -*-
 
 import asyncio
+import logging
 import os
 
+import discord
 from dotenv import load_dotenv
 
 from prawn.primitives import (
@@ -15,6 +17,10 @@ from prawn.discord import DiscordEventManager
 
 async def main() -> None:
     load_dotenv()
+    discord.utils.setup_logging(
+        level=getattr(logging, os.environ.get("LOG_LEVEL", "INFO")),
+        root=True,
+    )
     bot_token = os.environ["DISCORD_BOT_TOKEN"]
     openai_api_key = os.environ["OPENAI_API_KEY"]
     language_model = ConcreteLanguageModelPrimitives(

@@ -4,10 +4,13 @@
 __all__ = ("EventManager",)
 
 import asyncio
+import logging
 from typing import Callable, Hashable, AsyncIterable
 
 from prawn.protocols import AsyncPushable
 from prawn.primitives import EventHandler, Event
+
+logger = logging.getLogger(__name__)
 
 
 class EventManager[TypedEvent: Event]:
@@ -40,11 +43,13 @@ class EventManager[TypedEvent: Event]:
                 queue: asyncio.Queue[TypedEvent] = asyncio.Queue()
                 self.__queues[key] = queue
                 self.__workers[key] = asyncio.create_task(
-                    self.__run_worker(queue)
+                    self.__run_worker(key, queue)
                 )
             await self.__queues[key].put(event)
 
-    async def __run_worker(self, queue: "asyncio.Queue[TypedEvent]") -> None:
+    async def __run_worker(
+        self, key: Hashable, queue: "asyncio.Queue[TypedEvent]"
+    ) -> None:
         while True:
             event = await queue.get()
             try:
@@ -55,7 +60,11 @@ class EventManager[TypedEvent: Event]:
                 # log and keep this partition's worker alive; an uncaught
                 # exception here would silently kill the worker while the
                 # dispatcher keeps enqueueing into an undrained queue
-                pass
+                logger.exception(
+                    "Unhandled exception processing event %r in "
+                    "partition %r",
+                    event, key,
+                )
 
     async def stop(self) -> None:
         for task in self.__workers.values():
