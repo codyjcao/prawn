@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+import logging
+
 import discord
 from discord.ext import commands
 from discord.abc import Messageable
@@ -15,6 +17,8 @@ from .commands import (
     handle_schedule_command,
 )
 from .DiscordEvent import DiscordEvent, ScheduleResponse
+
+logger = logging.getLogger(__name__)
 
 
 class DiscordEventHandler(EventHandler[DiscordEvent]):
@@ -44,7 +48,10 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
 
         match event.type:
             case event.EventType(kind=event.EventType.REPLY):
-                # log something, we should not be handling REPLY responses
+                logger.warning(
+                    "Received inbound REPLY event on channel %s; ignoring",
+                    channel_id,
+                )
                 return None
             case event.EventType(
                 kind=event.EventType.SUMMARIZE_TIMEFRAME,
@@ -90,7 +97,11 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
             ):
                 guild_id = interaction.guild_id
                 if guild_id is None:
-                    # log something
+                    logger.warning(
+                        "SCHEDULE request from %s has no guild_id; "
+                        "dropping",
+                        event.creator,
+                    )
                     return None
 
                 output = await handle_schedule_command(
@@ -110,7 +121,10 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
                     event_type=DiscordEvent.EventType.SCHEDULED(response)
                 )
             case _:
-                # log
+                logger.warning(
+                    "No handler for event type %r on channel %s",
+                    event.type, channel_id,
+                )
                 return None
 
 

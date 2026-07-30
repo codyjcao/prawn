@@ -5,6 +5,7 @@ __all__ = ("DiscordClient",)
 
 from typing import Self, AsyncIterable, AsyncIterator
 import asyncio
+import logging
 
 import discord
 from discord.ext import commands
@@ -18,6 +19,8 @@ from .commands import (
     ask as _ask,
 )
 from .DiscordEvent import DiscordEvent, ScheduleResponse, ScheduleRequest
+
+logger = logging.getLogger(__name__)
 
 
 class DiscordClient(
@@ -69,7 +72,10 @@ class DiscordClient(
                     f"{scheduled_event.url}"
                 )
             case _:
-                # log something instead of raise?
+                logger.error(
+                    "send_item does not support outbound events of type %s",
+                    item.type.name,
+                )
                 raise ValueError(
                     f"send_item does not support outbound "
                     f"events of type {item.type.name}"
@@ -179,7 +185,7 @@ class DiscordClient(
             if not self.__synced:
                 await self.__bot.tree.sync(guild=self.__guild)
                 self.__synced = True
-            print(f"[{self.__name}] connected as {self.__bot.user}")
+            logger.info("[%s] connected as %s", self.__name, self.__bot.user)
 
     async def __push_scheduled_event(
         self, 
