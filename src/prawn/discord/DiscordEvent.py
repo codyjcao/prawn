@@ -3,12 +3,12 @@
 
 __all__ = ("DiscordEvent", "ScheduleRequest")
 
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import NamedTuple
 from tagged_enum import TaggedEnum
 
 import discord
-from pydantic import BaseModel
 
 from prawn.primitives import Event
 
@@ -25,7 +25,8 @@ class ScheduleRequest(NamedTuple):
     description: str | None
 
 
-class ScheduledEventOutput(BaseModel):
+@dataclass(frozen=True)
+class ScheduledEventOutput:
     name: str
     description: str | None
     start_time: datetime
