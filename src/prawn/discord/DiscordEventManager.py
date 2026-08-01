@@ -6,10 +6,10 @@ __all__ = ("DiscordEventManager",)
 import discord
 
 from prawn.primitives import LanguageModel
-from prawn.discord import DiscordEvent
+from prawn.discord import DiscordEvent, DiscordResponse
 from prawn.managers import EventManager
 
-from .DiscordEventHandler import DiscordEventHandler
+from .DiscordEventResponder import DiscordEventResponder
 from .DiscordClient import DiscordClient
 
 
@@ -33,12 +33,12 @@ class DiscordEventManager:
 
     async def run_events(self):
         async with self.__client as client:
-            event_handler = DiscordEventHandler(
+            event_handler = DiscordEventResponder(
                 self.__language_model, client.bot
             )
 
-            event_manager = EventManager[DiscordEvent](
-                handler=event_handler,
+            event_manager = EventManager[DiscordEvent, DiscordResponse](
+                responder=event_handler,
                 source=client,
                 sink=client,
                 partition_key=lambda event: event.channel_id

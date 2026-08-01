@@ -4,6 +4,7 @@
 __all__ = ("DiscordClient",)
 
 from typing import Self, AsyncIterable, AsyncIterator
+from datetime import datetime, timezone
 import asyncio
 import logging
 
@@ -13,19 +14,22 @@ from discord import app_commands
 
 from prawn.protocols import AsyncPushable, Connectable
 
+from .adapters import MessageableChannelFetcher
 from .commands import (
     summarize as _summarize,
     schedule as _schedule,
     ask as _ask,
+    remind as _remind,
 )
-from .DiscordEvent import DiscordEvent, ScheduleResponse, ScheduleRequest
+from .DiscordEvent import DiscordEvent, ScheduleRequest
+from .DiscordResponse import DiscordResponse, ScheduleResponse, RemindResponse
 
 logger = logging.getLogger(__name__)
 
 
 class DiscordClient(
-    AsyncIterable[DiscordEvent], 
-    AsyncPushable[DiscordEvent],
+    AsyncIterable[DiscordEvent],
+    AsyncPushable[DiscordResponse],
     Connectable,
 ):
     def __init__(
@@ -41,6 +45,8 @@ class DiscordClient(
         self.__bot_token = bot_token
         self.__start_task: asyncio.Task | None = None
         self.__queue: asyncio.Queue[DiscordEvent] = asyncio.Queue()
+        self.__background_tasks: set[asyncio.Task] = set()
+        self.__channel_fetcher = MessageableChannelFetcher(self.__bot)
         self.__synced = False
         self.__name = name
         self.__guild = discord.Object(id=guild_id) if guild_id else None
@@ -53,15 +59,15 @@ class DiscordClient(
         while True:
             yield await self.__queue.get()
 
-    async def push(self, item: DiscordEvent):
-        match item.type:
-            case DiscordEvent.EventType(
-                kind=DiscordEvent.EventType.REPLY,
+    async def push(self, item: DiscordResponse):
+        match item.kind:
+            case DiscordResponse.Kind(
+                kind=DiscordResponse.Kind.REPLY,
                 payload=reply
             ):
                 await item._backing_interaction.followup.send(reply)
-            case DiscordEvent.EventType(
-                kind=DiscordEvent.EventType.SCHEDULED,
+            case DiscordResponse.Kind(
+                kind=DiscordResponse.Kind.SCHEDULED,
                 payload=schedule_response
             ):
                 scheduled_event = await self.__push_scheduled_event(
@@ -71,14 +77,26 @@ class DiscordClient(
                     f"Scheduled **{scheduled_event.name}** — "
                     f"{scheduled_event.url}"
                 )
+            case DiscordResponse.Kind(
+                kind=DiscordResponse.Kind.REMINDED,
+                payload=remind_response
+            ):
+                remind_at = discord.utils.format_dt(
+                    remind_response.output.remind_at, style="f"
+                )
+                await item._backing_interaction.followup.send(
+                    f"I'll remind you about "
+                    f"\"{remind_response.output.message}\" at {remind_at}."
+                )
+                self.__schedule_reminder(remind_response)
             case _:
                 logger.error(
                     "send_item does not support outbound events of type %s",
-                    item.type.name,
+                    item.kind.name,
                 )
                 raise ValueError(
                     f"send_item does not support outbound "
-                    f"events of type {item.type.name}"
+                    f"events of type {item.kind.name}"
                 )
     
     @property
@@ -178,6 +196,28 @@ class DiscordClient(
                 self.__queue
             )
 
+        @self.__bot.tree.command(
+            name="remind", description="Set a reminder"
+        )
+        @app_commands.describe(
+            message="What to be reminded about",
+            timer=(
+                "How long from now, e.g. 'in 10 minutes' (omit if using "
+                "`time`; defaults to 10 minutes if both are omitted)"
+            ),
+            time=(
+                "When it should happen, e.g. 'tomorrow at noon' (omit if "
+                "using `timer`)"
+            ),
+        )
+        async def remind(
+            interaction: discord.Interaction,
+            message: str,
+            timer: str | None = None,
+            time: str | None = None,
+        ) -> None:
+            await _remind(interaction, message, timer, time, self.__queue)
+
         @self.__bot.event
         async def on_ready() -> None:
             # on_ready can fire again on reconnect; tree.sync() is
@@ -235,3 +275,28 @@ class DiscordClient(
                 )
             case _:
                 raise ValueError("Event not scheduled, unknown location type.")
+
+    def __schedule_reminder(self, response: RemindResponse) -> None:
+        # Fire-and-forget: the sleep must not block this channel's
+        # EventManager worker, so we hand it off to a background task
+        # instead of awaiting it inline. We keep a strong reference in
+        # __background_tasks so the task isn't garbage-collected mid-sleep.
+        task = asyncio.create_task(self.__deliver_reminder(response))
+        self.__background_tasks.add(task)
+        task.add_done_callback(self.__background_tasks.discard)
+
+    async def __deliver_reminder(self, response: RemindResponse) -> None:
+        delay = (
+            response.output.remind_at - datetime.now(timezone.utc)
+        ).total_seconds()
+        await asyncio.sleep(max(delay, 0))
+        try:
+            channel = await self.__channel_fetcher.fetch(
+                response.channel_id
+            )
+            await channel.send(response.output.message)
+        except (ValueError, discord.DiscordException):
+            logger.exception(
+                "Failed to deliver reminder to channel %s",
+                response.channel_id,
+            )

@@ -4,12 +4,13 @@
 from unittest.mock import AsyncMock, MagicMock
 
 import discord
-import pytest
 
-from prawn.discord.DiscordEvent import (
-    DiscordEvent,
+from prawn.discord.DiscordEvent import ScheduleRequest
+from prawn.discord.DiscordResponse import (
+    DiscordResponse,
+    ReminderOutput,
+    RemindResponse,
     ScheduledEventOutput,
-    ScheduleRequest,
     ScheduleResponse,
 )
 from prawn.discord.DiscordClient import DiscordClient
@@ -25,12 +26,12 @@ def make_client() -> DiscordClient:
 async def test_push_reply_sends_via_interaction_followup():
     client = make_client()
     interaction = make_discord_interaction()
-    event = DiscordEvent(
+    response = DiscordResponse(
         interaction=interaction,
-        event_type=DiscordEvent.EventType.REPLY("hello"),
+        kind=DiscordResponse.Kind.REPLY("hello"),
     )
 
-    await client.push(event)
+    await client.push(response)
 
     interaction.followup.send.assert_called_once_with("hello")
 
@@ -45,7 +46,7 @@ async def test_push_scheduled_sends_confirmation():
     client._DiscordClient__bot.fetch_guild = AsyncMock(return_value=guild)
 
     interaction = make_discord_interaction()
-    response = ScheduleResponse(
+    schedule_response = ScheduleResponse(
         guild_id=123,
         location=ScheduleRequest.Location.OTHER("the treehouse"),
         output=ScheduledEventOutput(
@@ -55,12 +56,12 @@ async def test_push_scheduled_sends_confirmation():
             duration_minutes=90,
         ),
     )
-    event = DiscordEvent(
+    response = DiscordResponse(
         interaction=interaction,
-        event_type=DiscordEvent.EventType.SCHEDULED(response),
+        kind=DiscordResponse.Kind.SCHEDULED(schedule_response),
     )
 
-    await client.push(event)
+    await client.push(response)
 
     client._DiscordClient__bot.fetch_guild.assert_awaited_once_with(123)
     guild.create_scheduled_event.assert_awaited_once()
@@ -73,13 +74,38 @@ async def test_push_scheduled_sends_confirmation():
     assert "https://discord.com/events/1/2" in sent_message
 
 
-async def test_push_rejects_unsupported_events():
+async def test_push_reminded_sends_confirmation_and_schedules_delivery():
     client = make_client()
-    interaction = make_discord_interaction()
-    event = DiscordEvent(
-        interaction=interaction,
-        event_type=DiscordEvent.EventType.QUESTION("hi"),
+    channel = MagicMock(spec=discord.abc.Messageable)
+    channel.send = AsyncMock()
+    client._DiscordClient__bot.get_channel = MagicMock(return_value=None)
+    client._DiscordClient__bot.fetch_channel = AsyncMock(
+        return_value=channel
     )
 
-    with pytest.raises(ValueError, match="does not support"):
-        await client.push(event)
+    interaction = make_discord_interaction()
+    remind_response = RemindResponse(
+        channel_id=555,
+        output=ReminderOutput(
+            message="take out the trash",
+            remind_at=discord.utils.utcnow(),
+        ),
+    )
+    response = DiscordResponse(
+        interaction=interaction,
+        kind=DiscordResponse.Kind.REMINDED(remind_response),
+    )
+
+    await client.push(response)
+
+    sent_message = interaction.followup.send.call_args.args[0]
+    assert "take out the trash" in sent_message
+
+    # push() must not block on the delay itself - it hands the sleep off
+    # to a background task instead of awaiting it inline.
+    tasks = list(client._DiscordClient__background_tasks)
+    assert len(tasks) == 1
+    await tasks[0]
+
+    client._DiscordClient__bot.fetch_channel.assert_awaited_once_with(555)
+    channel.send.assert_awaited_once_with("take out the trash")

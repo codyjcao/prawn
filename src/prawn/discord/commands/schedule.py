@@ -7,11 +7,8 @@ from datetime import datetime
 import discord
 
 from prawn.sessions import LanguageModelSession
-from prawn.discord.DiscordEvent import (
-    DiscordEvent,
-    ScheduleRequest,
-    ScheduledEventOutput,
-)
+from prawn.discord.DiscordEvent import DiscordEvent, ScheduleRequest
+from prawn.discord.DiscordResponse import ScheduledEventOutput
 
 
 async def schedule(

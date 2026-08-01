@@ -7,7 +7,7 @@ import discord
 from discord.ext import commands
 from discord.abc import Messageable
 
-from prawn.primitives import LanguageModel, EventHandler
+from prawn.primitives import LanguageModel, Responder
 from prawn.sessions import LanguageModelSession
 
 from .adapters import MessageableChannelFetcher
@@ -15,13 +15,15 @@ from .commands import (
     handle_ask_command,
     handle_summarize_command,
     handle_schedule_command,
+    handle_remind_command,
 )
-from .DiscordEvent import DiscordEvent, ScheduleResponse
+from .DiscordEvent import DiscordEvent
+from .DiscordResponse import DiscordResponse, ScheduleResponse, RemindResponse
 
 logger = logging.getLogger(__name__)
 
 
-class DiscordEventHandler(EventHandler[DiscordEvent]):
+class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
     def __init__(self, language_model: LanguageModel, bot: commands.Bot):
         self.__language_model = language_model
         self.__channel_fetcher = MessageableChannelFetcher(bot)
@@ -42,26 +44,20 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
             context=[system_context_item],
         )
 
-    async def handle(self, event: DiscordEvent) -> DiscordEvent | None:
+    async def respond(self, event: DiscordEvent) -> DiscordResponse | None:
         interaction = event._backing_interaction
         channel_id = event.channel_id
 
         match event.type:
-            case event.EventType(kind=event.EventType.REPLY):
-                logger.warning(
-                    "Received inbound REPLY event on channel %s; ignoring",
-                    channel_id,
-                )
-                return None
             case event.EventType(
                 kind=event.EventType.SUMMARIZE_TIMEFRAME,
                 payload=timeframe
             ):
                 channel = await self.__fetch_channel(channel_id)
                 if channel is None:
-                    return DiscordEvent(
+                    return DiscordResponse(
                         interaction=interaction,
-                        event_type=DiscordEvent.EventType.REPLY(
+                        kind=DiscordResponse.Kind.REPLY(
                             "Channel does not have message history."
                         )
                     )
@@ -72,9 +68,9 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
                     timeframe=timeframe,
                     session=self.__new_session()
                 )
-                return DiscordEvent(
+                return DiscordResponse(
                     interaction=interaction,
-                    event_type=DiscordEvent.EventType.REPLY(response)
+                    kind=DiscordResponse.Kind.REPLY(response)
                 )
             case event.EventType(
                 kind=event.EventType.QUESTION,
@@ -87,13 +83,13 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
                     question=question,
                     session=self.__new_session()
                 )
-                return DiscordEvent(
+                return DiscordResponse(
                     interaction=interaction,
-                    event_type=DiscordEvent.EventType.REPLY(response)
+                    kind=DiscordResponse.Kind.REPLY(response)
                 )
             case event.EventType(
                 kind=event.EventType.SCHEDULE,
-                payload=request,
+                payload=schedule_request,
             ):
                 guild_id = interaction.guild_id
                 if guild_id is None:
@@ -105,7 +101,7 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
                     return None
 
                 output = await handle_schedule_command(
-                    request=request,
+                    request=schedule_request,
                     author=event.creator,
                     created_at=event.timestamp,
                     session=self.__new_session(),
@@ -113,12 +109,31 @@ class DiscordEventHandler(EventHandler[DiscordEvent]):
 
                 response = ScheduleResponse(
                     guild_id=guild_id,
-                    location=request.location,
+                    location=schedule_request.location,
                     output=output,
                 )
-                return DiscordEvent(
+                return DiscordResponse(
                     interaction=interaction,
-                    event_type=DiscordEvent.EventType.SCHEDULED(response)
+                    kind=DiscordResponse.Kind.SCHEDULED(response)
+                )
+            case event.EventType(
+                kind=event.EventType.REMIND,
+                payload=remind_request,
+            ):
+                output = await handle_remind_command(
+                    request=remind_request,
+                    author=event.creator,
+                    created_at=event.timestamp,
+                    session=self.__new_session(),
+                )
+
+                response = RemindResponse(
+                    channel_id=channel_id,
+                    output=output,
+                )
+                return DiscordResponse(
+                    interaction=interaction,
+                    kind=DiscordResponse.Kind.REMINDED(response)
                 )
             case _:
                 logger.warning(

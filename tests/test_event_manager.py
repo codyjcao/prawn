@@ -12,7 +12,7 @@ import pytest
 from prawn.managers.EventManager import EventManager
 
 
-# EventManager only depends on the Event protocol (timestamp/content), so
+# EventManager doesn't require any particular request/response shape, so
 # these tests use a minimal fake instead of a real DiscordEvent.
 @dataclass
 class FakeEvent:
@@ -42,14 +42,14 @@ async def _events(*events):
 
 async def test_run_events_partitioned_forwards_response_to_sink():
     outbound = make_outbound()
-    handler = MagicMock()
-    handler.handle = AsyncMock(return_value=outbound)
+    responder = MagicMock()
+    responder.respond = AsyncMock(return_value=outbound)
 
     sink = MagicMock()
     sink.push = AsyncMock()
 
-    manager = EventManager[FakeEvent](
-        handler=handler,
+    manager = EventManager[FakeEvent, FakeEvent](
+        responder=responder,
         source=_one_event(make_inbound()),
         sink=sink,
         partition_key=lambda e: e.channel,
@@ -62,14 +62,14 @@ async def test_run_events_partitioned_forwards_response_to_sink():
 
 
 async def test_run_events_partitioned_skips_none_response():
-    handler = MagicMock()
-    handler.handle = AsyncMock(return_value=None)
+    responder = MagicMock()
+    responder.respond = AsyncMock(return_value=None)
 
     sink = MagicMock()
     sink.push = AsyncMock()
 
-    manager = EventManager[FakeEvent](
-        handler=handler,
+    manager = EventManager[FakeEvent, FakeEvent](
+        responder=responder,
         source=_one_event(make_inbound()),
         sink=sink,
         partition_key=lambda e: e.channel,
@@ -82,11 +82,11 @@ async def test_run_events_partitioned_skips_none_response():
 
 
 async def test_run_events_partitioned_requires_partition_key():
-    handler = MagicMock()
+    responder = MagicMock()
     sink = MagicMock()
 
-    manager = EventManager[FakeEvent](
-        handler=handler, source=_one_event(make_inbound()), sink=sink
+    manager = EventManager[FakeEvent, FakeEvent](
+        responder=responder, source=_one_event(make_inbound()), sink=sink
     )
 
     with pytest.raises(ValueError, match="partition_key"):
@@ -99,7 +99,7 @@ async def test_partitioned_dispatch_allows_concurrent_partitions():
     release_a = asyncio.Event()
     b_done = asyncio.Event()
 
-    async def handle(event):
+    async def respond(event):
         key = event.channel
         if key == 111:
             order.append("a-start")
@@ -112,16 +112,16 @@ async def test_partitioned_dispatch_allows_concurrent_partitions():
             b_done.set()
         return None
 
-    handler = MagicMock()
-    handler.handle = AsyncMock(side_effect=handle)
+    responder = MagicMock()
+    responder.respond = AsyncMock(side_effect=respond)
 
     sink = MagicMock()
     sink.push = AsyncMock()
     event_a = make_inbound(channel=111)
     event_b = make_inbound(channel=222)
 
-    manager = EventManager[FakeEvent](
-        handler=handler,
+    manager = EventManager[FakeEvent, FakeEvent](
+        responder=responder,
         source=_events(event_a, event_b),
         sink=sink,
         partition_key=lambda e: e.channel,
@@ -144,7 +144,7 @@ async def test_partitioned_dispatch_serializes_same_partition():
     first_started = asyncio.Event()
     release_first = asyncio.Event()
 
-    async def handle(event):
+    async def respond(event):
         if event.type == "first":
             order.append("first-start")
             first_started.set()
@@ -155,16 +155,16 @@ async def test_partitioned_dispatch_serializes_same_partition():
             order.append("second-end")
         return None
 
-    handler = MagicMock()
-    handler.handle = AsyncMock(side_effect=handle)
+    responder = MagicMock()
+    responder.respond = AsyncMock(side_effect=respond)
 
     sink = MagicMock()
     sink.push = AsyncMock()
     event_first = make_inbound(channel=111, content="first")
     event_second = make_inbound(channel=111, content="second")
 
-    manager = EventManager[FakeEvent](
-        handler=handler,
+    manager = EventManager[FakeEvent, FakeEvent](
+        responder=responder,
         source=_events(event_first, event_second),
         sink=sink,
         partition_key=lambda e: e.channel,
