@@ -2,8 +2,13 @@
 # -*- coding: utf-8 -*-
 
 from prawn.primitives import LanguageModel
-from prawn.discord.DiscordEvent import DiscordEvent, ScheduleRequest
-from prawn.discord.DiscordEventHandler import DiscordEventHandler
+from prawn.discord.DiscordEvent import (
+    DiscordEvent,
+    RemindRequest,
+    ScheduleRequest,
+)
+from prawn.discord.DiscordResponse import DiscordResponse
+from prawn.discord.DiscordEventResponder import DiscordEventResponder
 from tests.conftest import (
     StructuredStubLanguageModel,
     StubLanguageModel,
@@ -21,14 +26,14 @@ async def test_system_prompt_present_on_each_invoke():
             captured.append(list(context))
             return await super().invoke(context, **kwargs)
 
-    handler = DiscordEventHandler(RecordingModel(), make_discord_bot())
+    handler = DiscordEventResponder(RecordingModel(), make_discord_bot())
 
     for _ in range(2):
         event = DiscordEvent(
             interaction=make_discord_interaction(),
             event_type=DiscordEvent.EventType.SUMMARIZE_TIMEFRAME(None),
         )
-        await handler.handle(event)
+        await handler.respond(event)
 
     assert len(captured) == 2
     for context in captured:
@@ -47,7 +52,7 @@ async def test_sessions_are_not_shared_across_invocations():
             captured.append(list(context))
             return await super().invoke(context, **kwargs)
 
-    handler = DiscordEventHandler(RecordingModel(), make_discord_bot())
+    handler = DiscordEventResponder(RecordingModel(), make_discord_bot())
 
     first_event = DiscordEvent(
         interaction=make_discord_interaction(),
@@ -58,8 +63,8 @@ async def test_sessions_are_not_shared_across_invocations():
         event_type=DiscordEvent.EventType.QUESTION("second question"),
     )
 
-    await handler.handle(first_event)
-    await handler.handle(second_event)
+    await handler.respond(first_event)
+    await handler.respond(second_event)
 
     assert len(captured) == 2
     second_invocation_context = captured[1]
@@ -69,21 +74,8 @@ async def test_sessions_are_not_shared_across_invocations():
     )
 
 
-async def test_reply_events_are_ignored():
-    handler = DiscordEventHandler(StubLanguageModel(), make_discord_bot())
-    interaction = make_discord_interaction()
-    event = DiscordEvent(
-        interaction=interaction,
-        event_type=DiscordEvent.EventType.REPLY("hello"),
-    )
-
-    result = await handler.handle(event)
-
-    assert result is None
-
-
 async def test_responds_to_summarize_command():
-    handler = DiscordEventHandler(StubLanguageModel(), make_discord_bot())
+    handler = DiscordEventResponder(StubLanguageModel(), make_discord_bot())
     interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
@@ -92,12 +84,12 @@ async def test_responds_to_summarize_command():
         ),
     )
 
-    result = await handler.handle(event)
+    result = await handler.respond(event)
 
     assert result is not None
-    assert result.type.kind is DiscordEvent.EventType.REPLY
+    assert result.kind.kind is DiscordResponse.Kind.REPLY
     assert result._backing_interaction is interaction
-    assert result.type.payload == "mock response"
+    assert result.kind.payload == "mock response"
 
 
 async def test_summarize_command_gets_history_tool():
@@ -109,14 +101,14 @@ async def test_summarize_command_gets_history_tool():
             return await super().invoke(context, tools=tools, **kwargs)
 
     bot = make_discord_bot(channel=make_discord_channel([]))
-    handler = DiscordEventHandler(RecordingModel(), bot)
+    handler = DiscordEventResponder(RecordingModel(), bot)
     interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
         event_type=DiscordEvent.EventType.SUMMARIZE_TIMEFRAME(None),
     )
 
-    await handler.handle(event)
+    await handler.respond(event)
 
     assert len(captured_tools) == 1
     assert len(captured_tools[0]) == 1
@@ -134,23 +126,23 @@ async def test_summarize_command_with_non_messageable_channel():
     # A channel that isn't Messageable (e.g. a category channel) - the
     # command falls back to a plain text reply instead of a history tool.
     bot = make_discord_bot(channel=object())
-    handler = DiscordEventHandler(RecordingModel(), bot)
+    handler = DiscordEventResponder(RecordingModel(), bot)
     interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
         event_type=DiscordEvent.EventType.SUMMARIZE_TIMEFRAME(None),
     )
 
-    result = await handler.handle(event)
+    result = await handler.respond(event)
 
     assert captured == []
     assert result is not None
-    assert result.type.kind is DiscordEvent.EventType.REPLY
-    assert result.type.payload == "Channel does not have message history."
+    assert result.kind.kind is DiscordResponse.Kind.REPLY
+    assert result.kind.payload == "Channel does not have message history."
 
 
 async def test_responds_to_ask_command():
-    handler = DiscordEventHandler(StubLanguageModel(), make_discord_bot())
+    handler = DiscordEventResponder(StubLanguageModel(), make_discord_bot())
     interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
@@ -159,12 +151,12 @@ async def test_responds_to_ask_command():
         ),
     )
 
-    result = await handler.handle(event)
+    result = await handler.respond(event)
 
     assert result is not None
-    assert result.type.kind is DiscordEvent.EventType.REPLY
+    assert result.kind.kind is DiscordResponse.Kind.REPLY
     assert result._backing_interaction is interaction
-    assert result.type.payload == "mock response"
+    assert result.kind.payload == "mock response"
 
 
 async def test_ask_command_gets_history_tool():
@@ -176,14 +168,14 @@ async def test_ask_command_gets_history_tool():
             return await super().invoke(context, tools=tools, **kwargs)
 
     bot = make_discord_bot(channel=make_discord_channel([]))
-    handler = DiscordEventHandler(RecordingModel(), bot)
+    handler = DiscordEventResponder(RecordingModel(), bot)
     interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
         event_type=DiscordEvent.EventType.QUESTION("hm?"),
     )
 
-    await handler.handle(event)
+    await handler.respond(event)
 
     assert len(captured_tools) == 1
     assert len(captured_tools[0]) == 1
@@ -199,22 +191,22 @@ async def test_ask_command_with_non_messageable_channel():
             return await super().invoke(context, **kwargs)
 
     bot = make_discord_bot(channel=object())
-    handler = DiscordEventHandler(RecordingModel(), bot)
+    handler = DiscordEventResponder(RecordingModel(), bot)
     interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
         event_type=DiscordEvent.EventType.QUESTION("hm?"),
     )
 
-    result = await handler.handle(event)
+    result = await handler.respond(event)
 
     assert len(captured) == 1
     assert result is not None
-    assert result.type.payload == "mock response"
+    assert result.kind.payload == "mock response"
 
 
 async def test_responds_to_schedule_command():
-    handler = DiscordEventHandler(
+    handler = DiscordEventResponder(
         StructuredStubLanguageModel({
             "name": "Movie Night",
             "description": "Watching movies",
@@ -233,13 +225,13 @@ async def test_responds_to_schedule_command():
         event_type=DiscordEvent.EventType.SCHEDULE(request),
     )
 
-    result = await handler.handle(event)
+    result = await handler.respond(event)
 
     assert result is not None
-    assert result.type.kind is DiscordEvent.EventType.SCHEDULED
+    assert result.kind.kind is DiscordResponse.Kind.SCHEDULED
     assert result._backing_interaction is interaction
 
-    response = result.type.payload
+    response = result.kind.payload
     assert response.guild_id == interaction.guild_id
     assert response.output.name == "Movie Night"
     assert response.output.description == "Watching movies"
@@ -247,7 +239,7 @@ async def test_responds_to_schedule_command():
 
 
 async def test_schedule_command_with_no_guild_short_circuits():
-    handler = DiscordEventHandler(StubLanguageModel(), make_discord_bot())
+    handler = DiscordEventResponder(StubLanguageModel(), make_discord_bot())
     interaction = make_discord_interaction()
     interaction.guild_id = None
     request = ScheduleRequest(
@@ -259,6 +251,32 @@ async def test_schedule_command_with_no_guild_short_circuits():
         event_type=DiscordEvent.EventType.SCHEDULE(request),
     )
 
-    result = await handler.handle(event)
+    result = await handler.respond(event)
 
     assert result is None
+
+
+async def test_responds_to_remind_command():
+    handler = DiscordEventResponder(
+        StructuredStubLanguageModel({
+            "message": "take out the trash",
+            "remind_at": "2026-01-01T00:10:00+00:00",
+        }),
+        make_discord_bot(),
+    )
+    interaction = make_discord_interaction()
+    request = RemindRequest("take out the trash", "in 10 minutes", None)
+    event = DiscordEvent(
+        interaction=interaction,
+        event_type=DiscordEvent.EventType.REMIND(request),
+    )
+
+    result = await handler.respond(event)
+
+    assert result is not None
+    assert result.kind.kind is DiscordResponse.Kind.REMINDED
+    assert result._backing_interaction is interaction
+
+    response = result.kind.payload
+    assert response.channel_id == event.channel_id
+    assert response.output.message == "take out the trash"

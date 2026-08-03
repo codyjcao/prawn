@@ -4,5 +4,6 @@
 from .adapters import *
 from .DiscordClient import *
 from .DiscordEvent import *
-from .DiscordEventHandler import *
+from .DiscordResponse import *
+from .DiscordEventResponder import *
 from .DiscordEventManager import *

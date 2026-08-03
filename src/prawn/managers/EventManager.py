@@ -8,24 +8,24 @@ import logging
 from typing import Callable, Hashable, AsyncIterable
 
 from prawn.protocols import AsyncPushable
-from prawn.primitives import EventHandler, Event
+from prawn.primitives import Responder
 
 logger = logging.getLogger(__name__)
 
 
-class EventManager[TypedEvent: Event]:
+class EventManager[Event, Response]:
     def __init__(
         self,
-        handler: EventHandler[TypedEvent],
-        source: AsyncIterable[TypedEvent],
-        sink: AsyncPushable[TypedEvent],
-        partition_key: Callable[[TypedEvent], Hashable] | None = None,
+        responder: Responder[Event, Response],
+        source: AsyncIterable[Event],
+        sink: AsyncPushable[Response],
+        partition_key: Callable[[Event], Hashable] | None = None,
     ):
-        self.__handler = handler
+        self.__responder = responder
         self.__source = source
         self.__sink = sink
         self.__partition_key = partition_key
-        self.__queues: dict[Hashable, asyncio.Queue[TypedEvent]] = {}
+        self.__queues: dict[Hashable, asyncio.Queue[Event]] = {}
         self.__workers: dict[Hashable, asyncio.Task[None]] = {}
 
     # Routes each event into a queue keyed by `partition_key(event)`, with
@@ -40,7 +40,7 @@ class EventManager[TypedEvent: Event]:
         async for event in self.__source:
             key = self.__partition_key(event)
             if key not in self.__queues:
-                queue: asyncio.Queue[TypedEvent] = asyncio.Queue()
+                queue: asyncio.Queue[Event] = asyncio.Queue()
                 self.__queues[key] = queue
                 self.__workers[key] = asyncio.create_task(
                     self.__run_worker(key, queue)
@@ -48,12 +48,12 @@ class EventManager[TypedEvent: Event]:
             await self.__queues[key].put(event)
 
     async def __run_worker(
-        self, key: Hashable, queue: "asyncio.Queue[TypedEvent]"
+        self, key: Hashable, queue: "asyncio.Queue[Event]"
     ) -> None:
         while True:
             event = await queue.get()
             try:
-                response = await self.__handler.handle(event)
+                response = await self.__responder.respond(event)
                 if response is not None:
                     await self.__sink.push(response)
             except Exception:

@@ -3,14 +3,11 @@
 
 __all__ = ("DiscordEvent", "ScheduleRequest")
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import NamedTuple
 from tagged_enum import TaggedEnum
 
 import discord
-from pydantic import BaseModel
-
-from prawn.primitives import Event
 
 
 class ScheduleRequest(NamedTuple):
@@ -25,48 +22,30 @@ class ScheduleRequest(NamedTuple):
     description: str | None
 
 
-class ScheduledEventOutput(BaseModel):
-    name: str
-    description: str | None
-    start_time: datetime
-    duration_minutes: int
-
-    @property
-    def end_time(self) -> datetime:
-        return self.start_time + timedelta(minutes=self.duration_minutes)
+class RemindRequest(NamedTuple):
+    message: str
+    # relative delay, e.g. "in 10 minutes" (mutually exclusive with `time`)
+    timer: str | None
+    # absolute time, e.g. "tomorrow at noon" (mutually exclusive with `timer`)
+    time: str | None
 
 
-class ScheduleResponse(NamedTuple):
-    guild_id: int
-    # a voice/stage channel, or free text for "somewhere else"
-    location: ScheduleRequest.Location
-    output: ScheduledEventOutput
+class DiscordEvent:
+    """Inbound events, raised by a discord member's interaction with the
+    bot (e.g. a slash command)."""
 
-
-class DiscordEvent(Event):
     class EventType(TaggedEnum):
-        # from bot
-        REPLY = str
-        SCHEDULED = ScheduleResponse
-
-        # from discord member
         SUMMARIZE_TIMEFRAME = str | None # optional lookback window
         QUESTION = str
         SCHEDULE = ScheduleRequest
-
+        REMIND = RemindRequest
 
     def __init__(
         self,
         interaction: discord.Interaction,
         event_type: EventType,
     ):
-        match event_type:
-            case (self.EventType(kind=self.EventType.REPLY)
-                  | self.EventType(kind=self.EventType.SCHEDULED)):
-                self.__timestamp = datetime.now(timezone.utc)
-            case _:
-                self.__timestamp = interaction.created_at
-
+        self.__timestamp = interaction.created_at
         self.__backing_interaction = interaction
         self.__event_type = event_type
 
@@ -96,7 +75,7 @@ class DiscordEvent(Event):
     @property
     def creator_id(self) -> int:
         return self.__creator[1]
-    
+
     @property
     def channel_id(self) -> int:
         assert self._backing_interaction.channel_id is not None
