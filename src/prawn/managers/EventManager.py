@@ -13,19 +13,19 @@ from prawn.primitives import Responder
 logger = logging.getLogger(__name__)
 
 
-class EventManager[TRequest, TResponse]:
+class EventManager[Event, Response]:
     def __init__(
         self,
-        responder: Responder[TRequest, TResponse],
-        source: AsyncIterable[TRequest],
-        sink: AsyncPushable[TResponse],
-        partition_key: Callable[[TRequest], Hashable] | None = None,
+        responder: Responder[Event, Response],
+        source: AsyncIterable[Event],
+        sink: AsyncPushable[Response],
+        partition_key: Callable[[Event], Hashable] | None = None,
     ):
         self.__responder = responder
         self.__source = source
         self.__sink = sink
         self.__partition_key = partition_key
-        self.__queues: dict[Hashable, asyncio.Queue[TRequest]] = {}
+        self.__queues: dict[Hashable, asyncio.Queue[Event]] = {}
         self.__workers: dict[Hashable, asyncio.Task[None]] = {}
 
     # Routes each event into a queue keyed by `partition_key(event)`, with
@@ -40,7 +40,7 @@ class EventManager[TRequest, TResponse]:
         async for event in self.__source:
             key = self.__partition_key(event)
             if key not in self.__queues:
-                queue: asyncio.Queue[TRequest] = asyncio.Queue()
+                queue: asyncio.Queue[Event] = asyncio.Queue()
                 self.__queues[key] = queue
                 self.__workers[key] = asyncio.create_task(
                     self.__run_worker(key, queue)
@@ -48,7 +48,7 @@ class EventManager[TRequest, TResponse]:
             await self.__queues[key].put(event)
 
     async def __run_worker(
-        self, key: Hashable, queue: "asyncio.Queue[TRequest]"
+        self, key: Hashable, queue: "asyncio.Queue[Event]"
     ) -> None:
         while True:
             event = await queue.get()
