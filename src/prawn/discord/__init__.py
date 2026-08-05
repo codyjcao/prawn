@@ -5,4 +5,5 @@ from .adapters import *
 from .DiscordClient import *
 from .DiscordEvent import *
 from .DiscordResponse import *
+from .LFGTracker import *
 from .DiscordEventResponder import *

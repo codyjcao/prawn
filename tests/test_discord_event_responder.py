@@ -100,9 +100,9 @@ async def test_responds_to_summarize_command():
     response = result.response
 
     assert response is not None
-    assert response.kind.kind is DiscordResponse.ResponseType.REPLY
+    assert response.type.kind is DiscordResponse.ResponseType.REPLY
     assert response._backing_interaction is interaction
-    assert response.kind.payload == "mock response"
+    assert response.type.payload == "mock response"
 
 
 async def test_summarize_command_gets_history_tool():
@@ -151,8 +151,8 @@ async def test_summarize_command_with_non_messageable_channel():
 
     assert captured == []
     assert response is not None
-    assert response.kind.kind is DiscordResponse.ResponseType.REPLY
-    assert response.kind.payload == "Channel does not have message history."
+    assert response.type.kind is DiscordResponse.ResponseType.REPLY
+    assert response.type.payload == "Channel does not have message history."
 
 
 async def test_responds_to_ask_command():
@@ -169,9 +169,9 @@ async def test_responds_to_ask_command():
     response = result.response
 
     assert response is not None
-    assert response.kind.kind is DiscordResponse.ResponseType.REPLY
+    assert response.type.kind is DiscordResponse.ResponseType.REPLY
     assert response._backing_interaction is interaction
-    assert response.kind.payload == "mock response"
+    assert response.type.payload == "mock response"
 
 
 async def test_ask_command_gets_history_tool():
@@ -218,7 +218,7 @@ async def test_ask_command_with_non_messageable_channel():
 
     assert len(captured) == 1
     assert response is not None
-    assert response.kind.payload == "mock response"
+    assert response.type.payload == "mock response"
 
 
 async def test_responds_to_schedule_command():
@@ -245,10 +245,10 @@ async def test_responds_to_schedule_command():
     response = result.response
 
     assert response is not None
-    assert response.kind.kind is DiscordResponse.ResponseType.SCHEDULED
+    assert response.type.kind is DiscordResponse.ResponseType.SCHEDULED
     assert response._backing_interaction is interaction
 
-    payload = response.kind.payload
+    payload = response.type.payload
     assert payload.guild_id == interaction.guild_id
     assert payload.output.name == "Movie Night"
     assert payload.output.description == "Watching movies"
@@ -293,9 +293,9 @@ async def test_responds_to_remind_command():
     response = result.response
 
     assert response is not None
-    assert response.kind.kind is DiscordResponse.ResponseType.REMIND_ACK
+    assert response.type.kind is DiscordResponse.ResponseType.REMIND_ACK
     assert response._backing_interaction is interaction
-    ack = response.kind.payload
+    ack = response.type.payload
     assert ack.message == "take out the trash"
 
     assert len(result.schedule) == 1
@@ -319,10 +319,10 @@ async def test_remind_deliver_produces_channel_message():
     response = result.response
 
     assert response is not None
-    assert response.kind.kind is DiscordResponse.ResponseType.REMIND_MESSAGE
+    assert response.type.kind is DiscordResponse.ResponseType.REMIND_MESSAGE
     assert response._backing_interaction is None
-    assert response.kind.payload.channel_id == 555
-    assert response.kind.payload.message == "take out the trash"
+    assert response.type.payload.channel_id == 555
+    assert response.type.payload.message == "take out the trash"
 
 
 async def test_responds_to_lfg_command():
@@ -339,9 +339,9 @@ async def test_responds_to_lfg_command():
     response = result.response
 
     assert response is not None
-    assert response.kind.kind is DiscordResponse.ResponseType.LFG_INVITE
+    assert response.type.kind is DiscordResponse.ResponseType.LFG_INVITE
     assert response._backing_interaction is interaction
-    assert response.kind.payload == LFGInviteResponse(
+    assert response.type.payload == LFGInviteResponse(
         "Valorant", 2, "ranked only", 15
     )
     assert result.schedule == ()
@@ -441,10 +441,10 @@ async def test_lfg_reaction_at_threshold_completes_party():
     response = result.response
 
     assert response is not None
-    assert response.kind.kind is DiscordResponse.ResponseType.LFG_READY
-    assert response.kind.payload.channel_id == 555
-    assert "<@111>" in response.kind.payload.message
-    assert "<@222>" in response.kind.payload.message
+    assert response.type.kind is DiscordResponse.ResponseType.LFG_READY
+    assert response.type.payload.channel_id == 555
+    assert "<@111>" in response.type.payload.message
+    assert "<@222>" in response.type.payload.message
     assert result.cancel == (999,)
 
 
@@ -462,12 +462,18 @@ async def test_lfg_reaction_on_untracked_message_is_noop():
     assert result.cancel == ()
 
 
-async def test_lfg_timeout_clears_tracked_state():
+async def test_lfg_timeout_on_tracked_message_announces_and_clears_state():
     handler = DiscordEventResponder(StubLanguageModel(), make_discord_bot())
     await handler.respond(DiscordEvent(
         channel_id=555,
         event_type=DiscordEvent.EventType.LFG_POSTED(
             LFGPostedPayload(999, "Valorant", 2, None, None)
+        ),
+    ))
+    await handler.respond(DiscordEvent(
+        channel_id=555,
+        event_type=DiscordEvent.EventType.LFG_REACTION(
+            LFGReactionPayload(999, 111)
         ),
     ))
 
@@ -477,8 +483,12 @@ async def test_lfg_timeout_clears_tracked_state():
             LFGTimeoutPayload(999)
         ),
     ))
+    response = result.response
 
-    assert result.response is None
+    assert response is not None
+    assert response.type.kind is DiscordResponse.ResponseType.LFG_TIMEOUT
+    assert response.type.payload.channel_id == 555
+    assert "<@111>" in response.type.payload.message
     assert result.schedule == ()
 
     # a reaction arriving after the timeout should now be untracked

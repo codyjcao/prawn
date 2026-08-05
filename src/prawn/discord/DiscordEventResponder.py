@@ -2,9 +2,7 @@
 # -*- coding: utf-8 -*-
 
 import logging
-import random
 import uuid
-from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
 import discord
@@ -23,6 +21,7 @@ from .commands import (
     respond_to_schedule_command,
     respond_to_remind_command,
 )
+from .LFGTracker import LFGTracker
 from .DiscordEvent import DiscordEvent, RemindDeliverPayload, LFGTimeoutPayload
 from .DiscordResponse import (
     DiscordResponse,
@@ -40,20 +39,11 @@ DEFAULT_LFG_TIMEOUT_DURATION = timedelta(minutes=30)
 MAX_LFG_TIMEOUT_DURATION = timedelta(minutes=90)
 
 
-@dataclass
-class _LFGState:
-    game: str
-    players: int
-    note: str | None
-    channel_id: int
-    participants: set[int] = field(default_factory=set)
-
-
 class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
     def __init__(self, language_model: LanguageModel, bot: commands.Bot):
         self.__language_model = language_model
         self.__channel_fetcher = MessageableChannelFetcher(bot)
-        self.__active_lfg: dict[int, _LFGState] = {}
+        self.__lfg_tracker = LFGTracker()
 
     async def __fetch_channel(self, channel_id: int) -> Messageable | None:
         try:
@@ -229,7 +219,8 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
                 kind=event.EventType.LFG_POSTED,
                 payload=posted,
             ):
-                self.__active_lfg[posted.message_id] = _LFGState(
+                self.__lfg_tracker.create(
+                    message_id=posted.message_id,
                     game=posted.game,
                     players=posted.players,
                     note=posted.note,
@@ -262,24 +253,20 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
                 kind=event.EventType.LFG_REACTION,
                 payload=reaction,
             ):
-                state = self.__active_lfg.get(reaction.message_id)
-                if state is None:
-                    return ResponderResult()
-
-                state.participants.add(reaction.user_id)
-                if len(state.participants) < state.players:
-                    return ResponderResult()
-
-                del self.__active_lfg[reaction.message_id]
-                party = random.sample(
-                    sorted(state.participants), state.players
+                party = self.__lfg_tracker.react(
+                    reaction.message_id, reaction.user_id
                 )
-                mentions = " ".join(f"<@{user_id}>" for user_id in party)
-                message = f"Party's ready for **{state.game}**: {mentions}"
+                if party is None:
+                    return ResponderResult()
+
+                mentions = " ".join(
+                    f"<@{user_id}>" for user_id in party.participants
+                )
+                message = f"Party's ready for **{party.game}**: {mentions}"
                 return ResponderResult(
                     response=DiscordResponse(
                         response_type=DiscordResponse.ResponseType.LFG_READY(
-                            LFGReadyResponse(state.channel_id, message)
+                            LFGReadyResponse(party.channel_id, message)
                         )
                     ),
                     cancel=(reaction.message_id,),
@@ -288,23 +275,25 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
                 kind=event.EventType.LFG_TIMEOUT,
                 payload=timeout,
             ):
-                state = self.__active_lfg.pop(timeout.message_id, None)
-                if state is not None:
-                    mentions = " ".join(f"<@{user_id}>" 
-                                        for user_id in state.participants)
-                    return ResponderResult(
-                        response=DiscordResponse(
-                            response_type=DiscordResponse.ResponseType.\
-                                LFG_TIMEOUT(
-                                    LFGTimeoutResponse(
-                                        state.channel_id,
-                                        f"Sorry {mentions}, "
-                                        f"everyone else is dead"
-                                    )
-                            )
+                party = self.__lfg_tracker.expire(timeout.message_id)
+                if party is None:
+                    return ResponderResult()
+
+                mentions = " ".join(
+                    f"<@{user_id}>" for user_id in party.participants
+                )
+                return ResponderResult(
+                    response=DiscordResponse(
+                        response_type=DiscordResponse.ResponseType.\
+                            LFG_TIMEOUT(
+                                LFGTimeoutResponse(
+                                    party.channel_id,
+                                    f"Sorry {mentions}, "
+                                    f"everyone else is dead"
+                                )
                         )
                     )
-                return ResponderResult()
+                )
             case _:
                 logger.warning(
                     "No handler for event type %r on channel %s",

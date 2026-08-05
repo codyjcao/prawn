@@ -35,8 +35,8 @@ def test_reply_response_content():
         interaction=interaction,
         response_type=DiscordResponse.ResponseType.REPLY("hello"),
     )
-    assert response.kind.kind is DiscordResponse.ResponseType.REPLY
-    assert response.kind.payload == "hello"
+    assert response.type.kind is DiscordResponse.ResponseType.REPLY
+    assert response.type.payload == "hello"
     assert response._backing_interaction is interaction
 
 
@@ -47,8 +47,8 @@ def test_scheduled_response_content():
         interaction=interaction,
         response_type=DiscordResponse.ResponseType.SCHEDULED(scheduled_event),
     )
-    assert response.kind.kind is DiscordResponse.ResponseType.SCHEDULED
-    assert response.kind.payload is scheduled_event
+    assert response.type.kind is DiscordResponse.ResponseType.SCHEDULED
+    assert response.type.payload is scheduled_event
 
 
 def test_remind_ack_response_content():
@@ -61,8 +61,8 @@ def test_remind_ack_response_content():
         interaction=interaction,
         response_type=DiscordResponse.ResponseType.REMIND_ACK(ack),
     )
-    assert response.kind.kind is DiscordResponse.ResponseType.REMIND_ACK
-    assert response.kind.payload is ack
+    assert response.type.kind is DiscordResponse.ResponseType.REMIND_ACK
+    assert response.type.payload is ack
     assert response._backing_interaction is interaction
 
 
@@ -73,8 +73,8 @@ def test_remind_message_response_has_no_backing_interaction():
     response = DiscordResponse(
         response_type=DiscordResponse.ResponseType.REMIND_MESSAGE(message),
     )
-    assert response.kind.kind is DiscordResponse.ResponseType.REMIND_MESSAGE
-    assert response.kind.payload is message
+    assert response.type.kind is DiscordResponse.ResponseType.REMIND_MESSAGE
+    assert response.type.payload is message
     assert response._backing_interaction is None
 
 
@@ -87,8 +87,8 @@ def test_lfg_invite_response_content():
         interaction=interaction,
         response_type=DiscordResponse.ResponseType.LFG_INVITE(invite),
     )
-    assert response.kind.kind is DiscordResponse.ResponseType.LFG_INVITE
-    assert response.kind.payload is invite
+    assert response.type.kind is DiscordResponse.ResponseType.LFG_INVITE
+    assert response.type.payload is invite
     assert response._backing_interaction is interaction
 
 
@@ -97,6 +97,6 @@ def test_lfg_ready_response_has_no_backing_interaction():
     response = DiscordResponse(
         response_type=DiscordResponse.ResponseType.LFG_READY(ready),
     )
-    assert response.kind.kind is DiscordResponse.ResponseType.LFG_READY
-    assert response.kind.payload is ready
+    assert response.type.kind is DiscordResponse.ResponseType.LFG_READY
+    assert response.type.payload is ready
     assert response._backing_interaction is None

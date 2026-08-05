@@ -62,7 +62,7 @@ class DiscordClient(
             yield await self.__queue.get()
 
     async def push(self, item: DiscordResponse):
-        match item.kind:
+        match item.type:
             case DiscordResponse.ResponseType(
                 kind=DiscordResponse.ResponseType.REPLY,
                 payload=reply
@@ -149,11 +149,11 @@ class DiscordClient(
             case _:
                 logger.error(
                     "send_item does not support outbound events of type %s",
-                    item.kind.name,
+                    item.type.name,
                 )
                 raise ValueError(
                     f"send_item does not support outbound "
-                    f"events of type {item.kind.name}"
+                    f"events of type {item.type.name}"
                 )
 
     async def __send_to_channel(self, channel_id: int, message: str) -> None:
