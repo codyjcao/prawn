@@ -27,7 +27,7 @@ async def summarize(
     await queue.put(event)
 
 
-async def handle_summarize_command(
+async def respond_to_summarize_command(
     channel: Messageable,
     author: str,
     timeframe: str | None,

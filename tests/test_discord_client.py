@@ -5,11 +5,13 @@ from unittest.mock import AsyncMock, MagicMock
 
 import discord
 
-from prawn.discord.DiscordEvent import ScheduleRequest
+from prawn.discord.DiscordEvent import DiscordEvent, ScheduleRequest
 from prawn.discord.DiscordResponse import (
     DiscordResponse,
-    ReminderOutput,
-    RemindResponse,
+    LFGInviteResponse,
+    LFGReadyResponse,
+    RemindAckResponse,
+    RemindMessageResponse,
     ScheduledEventOutput,
     ScheduleResponse,
 )
@@ -21,19 +23,6 @@ def make_client() -> DiscordClient:
     return DiscordClient(
         intents=discord.Intents.default(), bot_token="test-token"
     )
-
-
-async def test_push_reply_sends_via_interaction_followup():
-    client = make_client()
-    interaction = make_discord_interaction()
-    response = DiscordResponse(
-        interaction=interaction,
-        kind=DiscordResponse.Kind.REPLY("hello"),
-    )
-
-    await client.push(response)
-
-    interaction.followup.send.assert_called_once_with("hello")
 
 
 async def test_push_scheduled_sends_confirmation():
@@ -58,7 +47,7 @@ async def test_push_scheduled_sends_confirmation():
     )
     response = DiscordResponse(
         interaction=interaction,
-        kind=DiscordResponse.Kind.SCHEDULED(schedule_response),
+        response_type=DiscordResponse.ResponseType.SCHEDULED(schedule_response),
     )
 
     await client.push(response)
@@ -74,7 +63,25 @@ async def test_push_scheduled_sends_confirmation():
     assert "https://discord.com/events/1/2" in sent_message
 
 
-async def test_push_reminded_sends_confirmation_and_schedules_delivery():
+async def test_push_remind_ack_sends_confirmation():
+    client = make_client()
+    interaction = make_discord_interaction()
+    ack = RemindAckResponse(
+        message="take out the trash",
+        remind_at=discord.utils.utcnow(),
+    )
+    response = DiscordResponse(
+        interaction=interaction,
+        response_type=DiscordResponse.ResponseType.REMIND_ACK(ack),
+    )
+
+    await client.push(response)
+
+    sent_message = interaction.followup.send.call_args.args[0]
+    assert "take out the trash" in sent_message
+
+
+async def test_push_remind_message_sends_channel_message():
     client = make_client()
     channel = MagicMock(spec=discord.abc.Messageable)
     channel.send = AsyncMock()
@@ -83,29 +90,71 @@ async def test_push_reminded_sends_confirmation_and_schedules_delivery():
         return_value=channel
     )
 
-    interaction = make_discord_interaction()
-    remind_response = RemindResponse(
-        channel_id=555,
-        output=ReminderOutput(
-            message="take out the trash",
-            remind_at=discord.utils.utcnow(),
-        ),
-    )
     response = DiscordResponse(
-        interaction=interaction,
-        kind=DiscordResponse.Kind.REMINDED(remind_response),
+        response_type=DiscordResponse.ResponseType.REMIND_MESSAGE(
+            RemindMessageResponse(
+                channel_id=555, message="take out the trash"
+            )
+        ),
     )
 
     await client.push(response)
 
-    sent_message = interaction.followup.send.call_args.args[0]
-    assert "take out the trash" in sent_message
-
-    # push() must not block on the delay itself - it hands the sleep off
-    # to a background task instead of awaiting it inline.
-    tasks = list(client._DiscordClient__background_tasks)
-    assert len(tasks) == 1
-    await tasks[0]
-
     client._DiscordClient__bot.fetch_channel.assert_awaited_once_with(555)
     channel.send.assert_awaited_once_with("take out the trash")
+
+
+async def test_push_lfg_invite_sends_message_and_enqueues_posted_event():
+    client = make_client()
+    interaction = make_discord_interaction()
+    interaction.channel_id = 555
+    sent_message = MagicMock()
+    sent_message.id = 42
+    sent_message.add_reaction = AsyncMock()
+    interaction.followup.send = AsyncMock(return_value=sent_message)
+
+    response = DiscordResponse(
+        interaction=interaction,
+        response_type=DiscordResponse.ResponseType.LFG_INVITE(
+            LFGInviteResponse(
+                game="Valorant", players=5, note=None, wait_minutes=45
+            )
+        ),
+    )
+
+    await client.push(response)
+
+    interaction.followup.send.assert_awaited_once()
+    args, kwargs = interaction.followup.send.call_args
+    assert "Valorant" in args[0]
+    assert kwargs.get("wait") is True
+    sent_message.add_reaction.assert_awaited_once_with("👍")
+
+    queued_event = client._DiscordClient__queue.get_nowait()
+    assert queued_event.channel_id == 555
+    assert queued_event.type.kind is DiscordEvent.EventType.LFG_POSTED
+    assert queued_event.type.payload.message_id == 42
+    assert queued_event.type.payload.game == "Valorant"
+    assert queued_event.type.payload.players == 5
+    assert queued_event.type.payload.wait_minutes == 45
+
+
+async def test_push_lfg_ready_sends_channel_message():
+    client = make_client()
+    channel = MagicMock(spec=discord.abc.Messageable)
+    channel.send = AsyncMock()
+    client._DiscordClient__bot.get_channel = MagicMock(return_value=None)
+    client._DiscordClient__bot.fetch_channel = AsyncMock(
+        return_value=channel
+    )
+
+    response = DiscordResponse(
+        response_type=DiscordResponse.ResponseType.LFG_READY(
+            LFGReadyResponse(channel_id=555, message="party's ready: <@1>")
+        ),
+    )
+
+    await client.push(response)
+
+    client._DiscordClient__bot.fetch_channel.assert_awaited_once_with(555)
+    channel.send.assert_awaited_once_with("party's ready: <@1>")

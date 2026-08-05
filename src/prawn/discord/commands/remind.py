@@ -35,7 +35,7 @@ async def remind(
     await queue.put(event)
 
 
-async def handle_remind_command(
+async def respond_to_remind_command(
     request: RemindRequest,
     author: str,
     created_at: datetime,

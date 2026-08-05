@@ -6,11 +6,14 @@ __all__ = ("DiscordEventManager",)
 import discord
 
 from prawn.primitives import LanguageModel
-from prawn.discord import DiscordEvent, DiscordResponse
-from prawn.managers import EventManager
+from prawn.discord import (
+    DiscordEvent, 
+    DiscordResponse, 
+    DiscordEventResponder, 
+    DiscordClient
+)
 
-from .DiscordEventResponder import DiscordEventResponder
-from .DiscordClient import DiscordClient
+from .EventManager import EventManager
 
 
 class DiscordEventManager:
@@ -44,4 +47,4 @@ class DiscordEventManager:
                 partition_key=lambda event: event.channel_id
             )
 
-            await event_manager.run_events_partitioned()
+            await event_manager.run_events()

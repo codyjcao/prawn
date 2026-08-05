@@ -8,7 +8,7 @@ import logging
 from typing import Callable, Hashable, AsyncIterable
 
 from prawn.protocols import AsyncPushable
-from prawn.primitives import Responder
+from prawn.primitives import Responder, ScheduledEvent
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +19,7 @@ class EventManager[Event, Response]:
         responder: Responder[Event, Response],
         source: AsyncIterable[Event],
         sink: AsyncPushable[Response],
-        partition_key: Callable[[Event], Hashable] | None = None,
+        partition_key: Callable[[Event], Hashable],
     ):
         self.__responder = responder
         self.__source = source
@@ -27,25 +27,21 @@ class EventManager[Event, Response]:
         self.__partition_key = partition_key
         self.__queues: dict[Hashable, asyncio.Queue[Event]] = {}
         self.__workers: dict[Hashable, asyncio.Task[None]] = {}
+        self.__scheduled_tasks: dict[Hashable, asyncio.Task[None]] = {}
 
-    # Routes each event into a queue keyed by `partition_key(event)`, with
-    # exactly one worker task draining each queue. Different partitions run
-    # concurrently; a single partition is always strictly FIFO-serialized,
-    # since it only ever has one consumer.
-    async def run_events_partitioned(self) -> None:
-        if self.__partition_key is None:
-            raise ValueError(
-                "run_events_partitioned() requires a partition_key function"
-            )
+    async def run_events(self) -> None:
         async for event in self.__source:
-            key = self.__partition_key(event)
-            if key not in self.__queues:
-                queue: asyncio.Queue[Event] = asyncio.Queue()
-                self.__queues[key] = queue
-                self.__workers[key] = asyncio.create_task(
-                    self.__run_worker(key, queue)
-                )
-            await self.__queues[key].put(event)
+            await self.__enqueue(event)
+
+    async def __enqueue(self, event: Event) -> None:
+        key = self.__partition_key(event)
+        if key not in self.__queues:
+            queue: asyncio.Queue[Event] = asyncio.Queue()
+            self.__queues[key] = queue
+            self.__workers[key] = asyncio.create_task(
+                self.__run_worker(key, queue)
+            )
+        await self.__queues[key].put(event)
 
     async def __run_worker(
         self, key: Hashable, queue: "asyncio.Queue[Event]"
@@ -53,9 +49,13 @@ class EventManager[Event, Response]:
         while True:
             event = await queue.get()
             try:
-                response = await self.__responder.respond(event)
-                if response is not None:
-                    await self.__sink.push(response)
+                result = await self.__responder.respond(event)
+                if result.response is not None:
+                    await self.__sink.push(result.response)
+                for cancel_key in result.cancel:
+                    self.__cancel_scheduled(cancel_key)
+                for scheduled in result.schedule:
+                    self.__schedule(scheduled)
             except Exception:
                 # log and keep this partition's worker alive; an uncaught
                 # exception here would silently kill the worker while the
@@ -66,7 +66,27 @@ class EventManager[Event, Response]:
                     event, key,
                 )
 
+    def __schedule(self, scheduled: "ScheduledEvent[Event]") -> None:
+        async def _deliver() -> None:
+            await asyncio.sleep(max(scheduled.delay.total_seconds(), 0))
+            self.__scheduled_tasks.pop(scheduled.key, None)
+            await self.__enqueue(scheduled.event)
+
+        task = asyncio.create_task(_deliver())
+        self.__scheduled_tasks[scheduled.key] = task
+
+    def __cancel_scheduled(self, key: Hashable) -> None:
+        task = self.__scheduled_tasks.pop(key, None)
+        if task is not None:
+            task.cancel()
+
     async def stop(self) -> None:
+        for task in self.__scheduled_tasks.values():
+            task.cancel()
         for task in self.__workers.values():
             task.cancel()
-        await asyncio.gather(*self.__workers.values(), return_exceptions=True)
+        await asyncio.gather(
+            *self.__scheduled_tasks.values(),
+            *self.__workers.values(),
+            return_exceptions=True,
+        )

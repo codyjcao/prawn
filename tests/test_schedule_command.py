@@ -9,7 +9,7 @@ import discord
 
 from prawn.discord.DiscordEvent import DiscordEvent, ScheduleRequest
 from prawn.discord.commands.schedule import (
-    handle_schedule_command,
+    respond_to_schedule_command,
     schedule,
 )
 from prawn.sessions import LanguageModelSession
@@ -31,13 +31,13 @@ def _session() -> LanguageModelSession:
     return LanguageModelSession(StructuredStubLanguageModel(DRAFT))
 
 
-async def test_handle_schedule_command_resolves_output():
+async def test_respond_to_schedule_command_resolves_output():
     request = ScheduleRequest(
         "movie night", "next friday at 8pm",
         ScheduleRequest.Location.OTHER("the treehouse"), None,
     )
 
-    output = await handle_schedule_command(
+    output = await respond_to_schedule_command(
         request=request,
         author="Codes",
         created_at=CREATED_AT,

@@ -46,7 +46,7 @@ async def schedule(
     await queue.put(event)
 
 
-async def handle_schedule_command(
+async def respond_to_schedule_command(
     request: ScheduleRequest,
     author: str,
     created_at: datetime,

@@ -3,7 +3,7 @@
 
 __all__ = ("DiscordEvent", "ScheduleRequest")
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import NamedTuple
 from tagged_enum import TaggedEnum
 
@@ -30,24 +30,74 @@ class RemindRequest(NamedTuple):
     time: str | None
 
 
+class RemindDeliverPayload(NamedTuple):
+    channel_id: int
+    message: str
+
+
+class LFGRequest(NamedTuple):
+    game: str
+    players: int
+    note: str | None
+    # minutes to wait for the party to fill before expiring; None means
+    # "use the default" (resolved downstream, see DiscordEventResponder)
+    wait_minutes: int | None
+
+
+class LFGPostedPayload(NamedTuple):
+    message_id: int
+    game: str
+    players: int
+    note: str | None
+    wait_minutes: int | None
+
+
+class LFGReactionPayload(NamedTuple):
+    message_id: int
+    user_id: int
+
+
+class LFGTimeoutPayload(NamedTuple):
+    message_id: int
+
+
 class DiscordEvent:
     """Inbound events, raised by a discord member's interaction with the
-    bot (e.g. a slash command)."""
+    bot (e.g. a slash command), or by the gateway/scheduler on the bot's
+    own behalf (e.g. a reaction, or a scheduled timeout/delivery) — the
+    latter have no backing interaction."""
 
     class EventType(TaggedEnum):
         SUMMARIZE_TIMEFRAME = str | None # optional lookback window
         QUESTION = str
         SCHEDULE = ScheduleRequest
         REMIND = RemindRequest
+        REMIND_DELIVER = RemindDeliverPayload
+        LFG = LFGRequest
+        LFG_POSTED = LFGPostedPayload
+        LFG_REACTION = LFGReactionPayload
+        LFG_TIMEOUT = LFGTimeoutPayload
 
     def __init__(
         self,
-        interaction: discord.Interaction,
         event_type: EventType,
+        interaction: discord.Interaction | None = None,
+        channel_id: int | None = None,
     ):
-        self.__timestamp = interaction.created_at
+        if channel_id is None:
+            assert interaction is not None, (
+                "channel_id is required when interaction is None"
+            )
+            channel_id = interaction.channel_id
+        assert channel_id is not None
+
+        self.__timestamp = (
+            interaction.created_at if interaction is not None
+            else datetime.now(timezone.utc)
+        )
         self.__backing_interaction = interaction
         self.__event_type = event_type
+        self.__channel_id = channel_id
 
     @property
     def timestamp(self) -> datetime:
@@ -58,11 +108,12 @@ class DiscordEvent:
         return self.__event_type
 
     @property
-    def _backing_interaction(self) -> discord.Interaction:
+    def _backing_interaction(self) -> discord.Interaction | None:
         return self.__backing_interaction
 
     @property
     def __creator(self) -> tuple[str, int]: # name, id
+        assert self.__backing_interaction is not None
         return (
             self.__backing_interaction.user.display_name,
             self.__backing_interaction.user.id
@@ -78,5 +129,4 @@ class DiscordEvent:
 
     @property
     def channel_id(self) -> int:
-        assert self._backing_interaction.channel_id is not None
-        return self._backing_interaction.channel_id
+        return self.__channel_id

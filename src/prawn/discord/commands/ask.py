@@ -27,7 +27,7 @@ async def ask(
     await queue.put(event)
 
 
-async def handle_ask_command(
+async def respond_to_ask_command(
     channel: Messageable | None,
     author: str,
     question: str,

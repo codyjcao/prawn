@@ -38,30 +38,60 @@ class ReminderOutput:
     remind_at: datetime
 
 
-class RemindResponse(NamedTuple):
+class RemindAckResponse(NamedTuple):
+    message: str
+    remind_at: datetime
+
+
+class RemindMessageResponse(NamedTuple):
     channel_id: int
-    output: ReminderOutput
+    message: str
+
+
+class LFGInviteResponse(NamedTuple):
+    game: str
+    players: int
+    note: str | None
+    wait_minutes: int | None
+
+
+class LFGReadyResponse(NamedTuple):
+    channel_id: int
+    message: str
+
+class LFGTimeoutResponse(NamedTuple):
+    channel_id: int
+    message: str
 
 
 class DiscordResponse:
     """Bot-originated outbound payloads, delivered via DiscordClient.push().
     Not an Event: responses have no meaningful timestamp of their own, and
-    carry their own reply-address (the interaction to deliver through)
+    carry their own reply-address (the interaction to deliver through, or
+    None for channel-targeted responses with no backing interaction)
     instead of the request/response shape being unified."""
 
-    class Kind(TaggedEnum):
+    class ResponseType(TaggedEnum):
         REPLY = str
         SCHEDULED = ScheduleResponse
-        REMINDED = RemindResponse
+        REMIND_ACK = RemindAckResponse
+        REMIND_MESSAGE = RemindMessageResponse
+        LFG_INVITE = LFGInviteResponse
+        LFG_READY = LFGReadyResponse
+        LFG_TIMEOUT = LFGTimeoutResponse
 
-    def __init__(self, interaction: discord.Interaction, kind: Kind):
+    def __init__(
+        self,
+        response_type: ResponseType,
+        interaction: discord.Interaction | None = None,
+    ):
         self.__backing_interaction = interaction
-        self.__kind = kind
+        self.__type = response_type
 
     @property
-    def _backing_interaction(self) -> discord.Interaction:
+    def _backing_interaction(self) -> discord.Interaction | None:
         return self.__backing_interaction
 
     @property
-    def kind(self) -> Kind:
-        return self.__kind
+    def kind(self) -> ResponseType:
+        return self.__type

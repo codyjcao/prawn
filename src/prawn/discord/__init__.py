@@ -6,4 +6,3 @@ from .DiscordClient import *
 from .DiscordEvent import *
 from .DiscordResponse import *
 from .DiscordEventResponder import *
-from .DiscordEventManager import *
