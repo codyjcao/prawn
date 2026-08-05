@@ -6,8 +6,10 @@ from datetime import datetime, timezone
 from prawn.discord.DiscordEvent import ScheduleRequest
 from prawn.discord.DiscordResponse import (
     DiscordResponse,
-    ReminderOutput,
-    RemindResponse,
+    LFGInviteResponse,
+    LFGReadyResponse,
+    RemindAckResponse,
+    RemindMessageResponse,
     ScheduledEventOutput,
     ScheduleResponse,
 )
@@ -31,9 +33,9 @@ def test_reply_response_content():
     interaction = make_discord_interaction()
     response = DiscordResponse(
         interaction=interaction,
-        kind=DiscordResponse.Kind.REPLY("hello"),
+        response_type=DiscordResponse.ResponseType.REPLY("hello"),
     )
-    assert response.kind.kind is DiscordResponse.Kind.REPLY
+    assert response.kind.kind is DiscordResponse.ResponseType.REPLY
     assert response.kind.payload == "hello"
     assert response._backing_interaction is interaction
 
@@ -43,24 +45,58 @@ def test_scheduled_response_content():
     scheduled_event = make_schedule_response()
     response = DiscordResponse(
         interaction=interaction,
-        kind=DiscordResponse.Kind.SCHEDULED(scheduled_event),
+        response_type=DiscordResponse.ResponseType.SCHEDULED(scheduled_event),
     )
-    assert response.kind.kind is DiscordResponse.Kind.SCHEDULED
+    assert response.kind.kind is DiscordResponse.ResponseType.SCHEDULED
     assert response.kind.payload is scheduled_event
 
 
-def test_reminded_response_content():
+def test_remind_ack_response_content():
     interaction = make_discord_interaction()
-    remind_response = RemindResponse(
-        channel_id=555,
-        output=ReminderOutput(
-            message="take out the trash",
-            remind_at=datetime(2026, 1, 1, 0, 10, tzinfo=timezone.utc),
-        ),
+    ack = RemindAckResponse(
+        message="take out the trash",
+        remind_at=datetime(2026, 1, 1, 0, 10, tzinfo=timezone.utc),
     )
     response = DiscordResponse(
         interaction=interaction,
-        kind=DiscordResponse.Kind.REMINDED(remind_response),
+        response_type=DiscordResponse.ResponseType.REMIND_ACK(ack),
     )
-    assert response.kind.kind is DiscordResponse.Kind.REMINDED
-    assert response.kind.payload is remind_response
+    assert response.kind.kind is DiscordResponse.ResponseType.REMIND_ACK
+    assert response.kind.payload is ack
+    assert response._backing_interaction is interaction
+
+
+def test_remind_message_response_has_no_backing_interaction():
+    message = RemindMessageResponse(
+        channel_id=555, message="take out the trash"
+    )
+    response = DiscordResponse(
+        response_type=DiscordResponse.ResponseType.REMIND_MESSAGE(message),
+    )
+    assert response.kind.kind is DiscordResponse.ResponseType.REMIND_MESSAGE
+    assert response.kind.payload is message
+    assert response._backing_interaction is None
+
+
+def test_lfg_invite_response_content():
+    interaction = make_discord_interaction()
+    invite = LFGInviteResponse(
+        game="Valorant", players=5, note=None, wait_minutes=None
+    )
+    response = DiscordResponse(
+        interaction=interaction,
+        response_type=DiscordResponse.ResponseType.LFG_INVITE(invite),
+    )
+    assert response.kind.kind is DiscordResponse.ResponseType.LFG_INVITE
+    assert response.kind.payload is invite
+    assert response._backing_interaction is interaction
+
+
+def test_lfg_ready_response_has_no_backing_interaction():
+    ready = LFGReadyResponse(channel_id=555, message="party's ready")
+    response = DiscordResponse(
+        response_type=DiscordResponse.ResponseType.LFG_READY(ready),
+    )
+    assert response.kind.kind is DiscordResponse.ResponseType.LFG_READY
+    assert response.kind.payload is ready
+    assert response._backing_interaction is None

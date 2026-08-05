@@ -12,7 +12,7 @@ from prawn.primitives import (
     ConcreteLanguageModelPrimitives,
     LanguageModelType
 )
-from prawn.discord import DiscordEventManager
+from prawn.managers import DiscordEventManager
 
 
 async def main() -> None:

@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 from prawn.discord.DiscordEvent import DiscordEvent, RemindRequest
 from prawn.discord.commands.remind import (
-    handle_remind_command,
+    respond_to_remind_command,
     remind,
 )
 from prawn.sessions import LanguageModelSession
@@ -26,10 +26,10 @@ def _session() -> LanguageModelSession:
     return LanguageModelSession(StructuredStubLanguageModel(DRAFT))
 
 
-async def test_handle_remind_command_resolves_output():
+async def test_respond_to_remind_command_resolves_output():
     request = RemindRequest("take out the trash", "in 10 minutes", None)
 
-    output = await handle_remind_command(
+    output = await respond_to_remind_command(
         request=request,
         author="Codes",
         created_at=CREATED_AT,
