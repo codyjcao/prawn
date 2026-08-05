@@ -59,6 +59,7 @@ class LFGReadyResponse(NamedTuple):
     channel_id: int
     message: str
 
+
 class LFGTimeoutResponse(NamedTuple):
     channel_id: int
     message: str
@@ -93,5 +94,5 @@ class DiscordResponse:
         return self.__backing_interaction
 
     @property
-    def kind(self) -> ResponseType:
+    def type(self) -> ResponseType:
         return self.__type
