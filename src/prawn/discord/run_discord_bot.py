@@ -1,0 +1,47 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+
+__all__ = ("run_discord_bot",)
+
+import asyncio
+
+import discord
+
+from prawn.primitives import LanguageModel
+from prawn.managers import EventManager
+
+from .DiscordClient import DiscordClient
+from .DiscordEvent import DiscordEvent
+from .DiscordEventResponder import DiscordEventResponder
+from .DiscordEventSource import DiscordEventSource
+from .DiscordResponse import DiscordResponse
+from .DiscordResponseSink import DiscordResponseSink
+
+
+async def run_discord_bot(
+    language_model: LanguageModel,
+    bot_token: str,
+    event_queue: asyncio.Queue[DiscordEvent] | None = None,
+    name: str = "PrawnAI",
+    guild_id: int | None = None,
+    intents: discord.Intents | None = None,
+) -> None:
+    event_queue = event_queue or asyncio.Queue()
+    intents = intents or discord.Intents.default()
+
+    async with DiscordClient(
+        bot_token=bot_token, intents=intents, name=name, guild_id=guild_id
+    ) as client:
+        bot = client.bot
+        responder = DiscordEventResponder(language_model, bot)
+        source = DiscordEventSource(bot, event_queue)
+        sink = DiscordResponseSink(bot, event_queue)
+
+        event_manager = EventManager[DiscordEvent, DiscordResponse](
+            responder=responder,
+            source=source,
+            sink=sink,
+            partition_key=lambda event: event.channel_id,
+        )
+
+        await event_manager.run_events()

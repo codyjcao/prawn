@@ -3,10 +3,9 @@
 
 __all__ = ("lfg", "render_invite_text")
 
-import asyncio
-
 import discord
 
+from prawn.protocols import AsyncPuttable
 from prawn.discord.DiscordEvent import DiscordEvent, LFGRequest
 
 
@@ -16,7 +15,7 @@ async def lfg(
     players: int,
     note: str | None,
     wait_minutes: int | None,
-    queue: asyncio.Queue[DiscordEvent]
+    queue: AsyncPuttable[DiscordEvent]
 ) -> None:
     # Discord bot handler registration function
     if players < 1:
