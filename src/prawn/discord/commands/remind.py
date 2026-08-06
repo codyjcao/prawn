@@ -1,11 +1,11 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import asyncio
 from datetime import datetime
 
 import discord
 
+from prawn.protocols import AsyncPuttable
 from prawn.sessions import LanguageModelSession
 from prawn.discord.DiscordEvent import DiscordEvent, RemindRequest
 from prawn.discord.DiscordResponse import ReminderOutput
@@ -16,7 +16,7 @@ async def remind(
     message: str,
     timer: str | None,
     time: str | None,
-    queue: asyncio.Queue[DiscordEvent]
+    queue: AsyncPuttable[DiscordEvent]
 ) -> None:
     if timer is not None and time is not None:
         await interaction.response.send_message(

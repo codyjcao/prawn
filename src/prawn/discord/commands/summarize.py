@@ -1,11 +1,10 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import asyncio
-
 import discord
 from discord.abc import Messageable
 
+from prawn.protocols import AsyncPuttable
 from prawn.tools import FetchMessageHistoryTool
 from prawn.sessions import LanguageModelSession
 
@@ -16,7 +15,7 @@ from prawn.discord.adapters import DiscordHistoricalMessageChannel
 async def summarize(
     interaction: discord.Interaction,
     timeframe: str | None,
-    queue: asyncio.Queue[DiscordEvent]
+    queue: AsyncPuttable[DiscordEvent]
 ) -> None:
     # Discord bot handler registration function
     await interaction.response.defer()

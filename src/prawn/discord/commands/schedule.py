@@ -1,11 +1,11 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import asyncio
 from datetime import datetime
 
 import discord
 
+from prawn.protocols import AsyncPuttable
 from prawn.sessions import LanguageModelSession
 from prawn.discord.DiscordEvent import DiscordEvent, ScheduleRequest
 from prawn.discord.DiscordResponse import ScheduledEventOutput
@@ -18,7 +18,7 @@ async def schedule(
     channel: discord.VoiceChannel | discord.StageChannel | None,
     location: str | None,
     description: str | None,
-    queue: asyncio.Queue[DiscordEvent]
+    queue: AsyncPuttable[DiscordEvent]
 ) -> None:
     # Discord bot handler registration function
     resolved_location: ScheduleRequest.Location

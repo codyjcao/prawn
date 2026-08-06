@@ -7,3 +7,6 @@ from .DiscordEvent import *
 from .DiscordResponse import *
 from .LFGTracker import *
 from .DiscordEventResponder import *
+from .DiscordEventSource import *
+from .DiscordResponseSink import *
+from .run_discord_bot import *

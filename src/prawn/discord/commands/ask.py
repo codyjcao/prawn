@@ -1,11 +1,10 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import asyncio
-
 import discord
 from discord.abc import Messageable
 
+from prawn.protocols import AsyncPuttable
 from prawn.sessions import LanguageModelSession
 from prawn.discord.DiscordEvent import DiscordEvent
 from prawn.tools import FetchMessageHistoryTool
@@ -16,7 +15,7 @@ from prawn.discord.adapters import DiscordHistoricalMessageChannel
 async def ask(
     interaction: discord.Interaction,
     question: str,
-    queue: asyncio.Queue[DiscordEvent]
+    queue: AsyncPuttable[DiscordEvent]
 ) -> None:
     # For Discord bot registration
     await interaction.response.defer()
