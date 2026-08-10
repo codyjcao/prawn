@@ -2,37 +2,25 @@
 # -*- coding: utf-8 -*-
 
 import asyncio
-import os
 
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
+from prawn.tools.mcp import MCPClient, HTTPConfiguration
 
 
 async def main() -> None:
-    riot_api_key = os.environ.get("RIOT_API_KEY")
-    if not riot_api_key:
-        raise RuntimeError("RIOT_API_KEY is not set")
-
-    server = StdioServerParameters(
-        command="uvx",
-        args=[
-            "--with",
-            "mcp[cli]==1.29.0",
-            "league-mcp",
-            "--transport",
-            "stdio",
-        ],
-        env={**os.environ, "RIOT_API_KEY": riot_api_key},
+    config = HTTPConfiguration("https://mcp-api.op.gg/mcp")
+    client = MCPClient(
+        config=MCPClient.Configuration.HTTP(config),
+        name="OPGG",
     )
 
-    async with stdio_client(server) as (read, write):
-        async with ClientSession(read, write) as session:
-            await session.initialize()
-            result = await session.list_tools()
+    await client.start()
+    tool_list = await client.list_tools()
 
-            for tool in result.tools[:1]:
-                print(type(tool))
-                print(tool)
+    print(f"Tool list from {client.name}")
+    for i, tool in enumerate(tool_list[:5]):
+        print(f"{i+1}. {tool.name}: {tool.inputSchema}")
+
+    await client.close()
 
 
 if __name__ == "__main__":

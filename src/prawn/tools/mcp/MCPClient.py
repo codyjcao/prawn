@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-__all__ = ("MCPClient",)
+__all__ = ("MCPClient", "HTTPConfiguration", "StdioConfiguration")
 
 from typing import NamedTuple, Any
 from contextlib import AsyncExitStack
@@ -11,17 +11,15 @@ from tagged_enum import TaggedEnum
 from mcp.client.streamable_http import streamable_http_client
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
-from mcp.types import CallToolResult
+from mcp.types import CallToolResult, Tool
 
 
 class HTTPConfiguration(NamedTuple):
-    name: str
     url: str
     headers: dict[str, str] | None = None
 
 
 class StdioConfiguration(NamedTuple):
-    name: str
     command: str
     args: str
     env: dict[str, str]
@@ -32,10 +30,15 @@ class MCPClient:
         HTTP = HTTPConfiguration
         STDIO = StdioConfiguration
 
-    def __init__(self, config: Configuration):
+    def __init__(self, config: Configuration, name: str):
         self.__config = config
+        self.__name = name
         self.__session: ClientSession | None = None
         self.__exit_stack: AsyncExitStack | None = None
+
+    @property
+    def name(self) -> str:
+        return self.__name
 
     async def start(self) -> None:
         if self.__session is not None:
@@ -96,6 +99,11 @@ class MCPClient:
     ) -> CallToolResult:
         session = self.__require_session()
         return await session.call_tool(name=name, arguments=arguments)
+
+    async def list_tools(self) -> list[Tool]:
+        session = self.__require_session()
+        result = await session.list_tools()
+        return result.tools
 
     def __require_session(self) -> ClientSession:
         if self.__session is None:
