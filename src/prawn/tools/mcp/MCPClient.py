@@ -1,12 +1,17 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from typing import NamedTuple
+__all__ = ("MCPClient",)
+
+from typing import NamedTuple, Any
+from contextlib import AsyncExitStack
+
 from tagged_enum import TaggedEnum
 
-from mcp import ClientSession, StdioServerParameters
 from mcp.client.streamable_http import streamable_http_client
+from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+from mcp.types import CallToolResult
 
 
 class HTTPConfiguration(NamedTuple):
@@ -30,10 +35,70 @@ class MCPClient:
     def __init__(self, config: Configuration):
         self.__config = config
         self.__session: ClientSession | None = None
-
+        self.__exit_stack: AsyncExitStack | None = None
 
     async def start(self) -> None:
-        ...
+        if self.__session is not None:
+            return
+
+        exit_stack = AsyncExitStack()
+
+        try:
+            match self.__config:
+                case self.Configuration(
+                    kind=self.Configuration.STDIO,
+                    payload=config
+                ):
+                    server_params = StdioServerParameters(
+                        command=config.command,
+                        args=config.args,
+                        env=config.env,
+                    )
+
+                    read, write = await exit_stack.enter_async_context(
+                        stdio_client(server_params)
+                    )
+
+                case self.Configuration(
+                    kind=self.Configuration.HTTP,
+                    payload=config
+                ):
+                    read, write, _ = await exit_stack.enter_async_context(
+                        streamable_http_client(config.url)
+                    )
+                case _:
+                    raise ValueError("Invalid MCPClient Configuration")
+        except Exception:
+            await exit_stack.aclose()
+            raise
+
+        session = await exit_stack.enter_async_context(
+            ClientSession(read, write)
+        )
+
+        await session.initialize()
+
+        self.__exit_stack = exit_stack
+        self.__session = session
 
     async def close(self) -> None:
-        ...
+        if self.__exit_stack is None:
+            return
+
+        await self.__exit_stack.aclose()
+        self.__exit_stack = None
+        self.__session = None
+
+    async def call_tool(
+        self,
+        name: str,
+        arguments: dict[str, Any]
+    ) -> CallToolResult:
+        session = self.__require_session()
+        return await session.call_tool(name=name, arguments=arguments)
+
+    def __require_session(self) -> ClientSession:
+        if self.__session is None:
+            raise RuntimeError("MCP client hasn't been started")
+
+        return self.__session
