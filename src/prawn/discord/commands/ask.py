@@ -47,4 +47,7 @@ async def respond_to_ask_command(
         "channel, call fetch_message_history for relevant recent "
         "context before answering."
     )
-    return await session.respond(tools=[history_tool])
+    return await session.respond(
+        tool_caller=lambda _name, args: history_tool.execute(args),
+        tools=[history_tool],
+    )

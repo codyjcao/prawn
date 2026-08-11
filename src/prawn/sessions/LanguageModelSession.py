@@ -80,12 +80,12 @@ class LanguageModelSession:
 
     async def respond(
         self,
+        tool_caller: LanguageModel.Tool.Executor | None = None,
         tools: list[LanguageModel.Tool] | None = None,
         max_iterations: int = 10,
     ) -> str:
         async with self.__context_lock:
             last_token = self.__last_response_token
-            tool_map = {t.name: t for t in tools} if tools else {}
 
             next_context: LanguageModel.Context = self.__input_buffer
             if last_token is None:
@@ -108,27 +108,25 @@ class LanguageModelSession:
                             kind=LanguageModel.ContextItem.Content.TOOL_CALL,
                             payload=(call_id, name, args),
                         ):
-                            result = await tool_map[name].execute(args)
+                            if tool_caller is None:
+                                raise ValueError(
+                                    f"Model called tool {name!r} but no "
+                                    "tool_caller was provided"
+                                )
+                            result = await tool_caller(name, args)
+                            if not self.__language_model.supports_images:
+                                result = LanguageModel.Tool.Result(
+                                    result.text
+                                )
                             tool_results.append(
                                 self.__language_model.make_context_item(
                                     role=LanguageModel.ContextItem.Role.TOOL,
                                     content=LanguageModel.ContextItem.Content.
                                     TOOL_RESULT(
-                                        (call_id, result.text)
+                                        (call_id, result)
                                     ),
                                 )
                             )
-                            if self.__language_model.supports_images:
-                                for url in result.image_urls:
-                                    tool_results.append(
-                                        self.__language_model.
-                                        make_context_item(
-                                            role=LanguageModel.ContextItem.
-                                            Role.USER,
-                                            content=LanguageModel.ContextItem.
-                                            Content.IMAGE_URL(url),
-                                        )
-                                    )
                         case LanguageModel.ContextItem.Content(
                             kind=LanguageModel.ContextItem.Content.TEXT,
                             payload=text,
