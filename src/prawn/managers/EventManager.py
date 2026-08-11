@@ -3,9 +3,9 @@
 
 __all__ = ("EventManager",)
 
+from typing import Callable, Hashable, AsyncIterable
 import asyncio
 import logging
-from typing import Callable, Hashable, AsyncIterable
 
 from prawn.protocols import AsyncPushable
 from prawn.primitives import Responder, ScheduledEvent
@@ -66,7 +66,7 @@ class EventManager[Event, Response]:
                     event, key,
                 )
 
-    def __schedule(self, scheduled: "ScheduledEvent[Event]") -> None:
+    def __schedule(self, scheduled: ScheduledEvent[Event]) -> None:
         async def _deliver() -> None:
             await asyncio.sleep(max(scheduled.delay.total_seconds(), 0))
             self.__scheduled_tasks.pop(scheduled.key, None)

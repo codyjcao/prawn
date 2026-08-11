@@ -62,7 +62,7 @@ class OpenAIRole(str, Enum):
     TOOL = "tool"
 
 
-class OpenAIResponsesInputMessage(BaseModel):
+class OpenAIResponsesContentPart:
     @dataclass
     class Text:
         text: str
@@ -73,11 +73,15 @@ class OpenAIResponsesInputMessage(BaseModel):
         image_url: str
         type: Literal["input_image"] = "input_image"
 
+
+class OpenAIResponsesInputMessage(BaseModel):
     type: Literal["message"] = "message"
     role: Annotated[
         OpenAIRole, PlainSerializer(lambda v: v.value, return_type=str)
     ]
-    content: list[Text | Image]
+    content: list[
+        OpenAIResponsesContentPart.Text | OpenAIResponsesContentPart.Image
+    ]
 
 
 class OpenAIResponsesTool(BaseModel):
@@ -95,7 +99,13 @@ class OpenAIResponsesTool(BaseModel):
 class OpenAIResponsesToolResult(BaseModel):
     type: Literal["function_call_output"] = "function_call_output"
     call_id: str
-    output: str
+    output: (
+        str
+        | list[
+            OpenAIResponsesContentPart.Text
+            | OpenAIResponsesContentPart.Image
+        ]
+    )
 
 
 @dataclass(frozen=True)
@@ -412,11 +422,25 @@ class OpenAIContextItem(LanguageModel.ContextItem):
                         )
                     case LanguageModel.ContextItem.Content(
                         kind=LanguageModel.ContextItem.Content.TOOL_RESULT,
-                        payload=(id, payload),
+                        payload=(id, result),
                     ):
-                        model = OpenAIResponsesToolResult(
-                            call_id=id, output=json.dumps(payload)
-                        )
+                        if result.image_urls:
+                            model = OpenAIResponsesToolResult(
+                                call_id=id,
+                                output=[
+                                    OpenAIResponsesContentPart.Text(
+                                        text=result.text
+                                    ),
+                                    *(
+                                        OpenAIResponsesContentPart.Image(url)
+                                        for url in result.image_urls
+                                    ),
+                                ],
+                            )
+                        else:
+                            model = OpenAIResponsesToolResult(
+                                call_id=id, output=json.dumps(result.text)
+                            )
                     case LanguageModel.ContextItem.Content(
                         kind=LanguageModel.ContextItem.Content.METADATA
                     ):
@@ -458,7 +482,7 @@ class OpenAIContextItem(LanguageModel.ContextItem):
     ) -> OpenAIResponsesInputMessage:
         return OpenAIResponsesInputMessage(
             role=role,
-            content=[OpenAIResponsesInputMessage.Text(text=text)],
+            content=[OpenAIResponsesContentPart.Text(text=text)],
         )
 
     @staticmethod
@@ -467,7 +491,7 @@ class OpenAIContextItem(LanguageModel.ContextItem):
     ) -> OpenAIResponsesInputMessage:
         return OpenAIResponsesInputMessage(
             role=role,
-            content=[OpenAIResponsesInputMessage.Image(image_url=url)],
+            content=[OpenAIResponsesContentPart.Image(image_url=url)],
         )
 
     @staticmethod

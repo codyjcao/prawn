@@ -1,7 +1,9 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from typing import Protocol, NamedTuple, Type, Any, runtime_checkable
+from typing import (
+    Protocol, NamedTuple, Type, Any, Awaitable, Callable, runtime_checkable
+)
 from enum import Enum, auto
 from tagged_enum import TaggedEnum
 
@@ -27,6 +29,8 @@ class LanguageModel(Protocol):
             text: str
             image_urls: tuple[str, ...] = ()
 
+        Executor = Callable[[str, dict[str, Any]], Awaitable[Result]]
+
         @property
         def name(self) -> str: ...
 
@@ -35,8 +39,6 @@ class LanguageModel(Protocol):
 
         @property
         def arguments(self) -> list[Argument]: ...
-
-        async def execute(self, args: dict[str, Any]) -> Result: ...
 
     class ContextItem(Protocol):
         class Role(Enum):
@@ -50,7 +52,7 @@ class LanguageModel(Protocol):
             IMAGE_URL = str
             STRUCTURE = dict[str, Any]
             TOOL_CALL = tuple[str, str, dict[str, Any]]  # (id, fn_name, args)
-            TOOL_RESULT = tuple[str, Any]                # (id, result)
+            TOOL_RESULT = tuple[str, Any]                # (id, Tool.Result)
             METADATA = None
 
         @property

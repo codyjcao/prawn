@@ -48,6 +48,9 @@ async def respond_to_summarize_command(
         "with a duration/unit matching that timeframe, then summarize "
         "the messages. Keep it short."
     )
-    response_text = await session.respond(tools=[history_tool])
+    response_text = await session.respond(
+        tool_caller=lambda _name, args: history_tool.execute(args),
+        tools=[history_tool],
+    )
 
     return response_text
