@@ -13,7 +13,7 @@ from prawn.primitives import (
     LanguageModel, Responder, ResponderResult, ScheduledEvent
 )
 from prawn.sessions import LanguageModelSession
-from prawn.tools import MCPClient
+from prawn.tools import MCPClient, MCPToolMap
 
 from .adapters import MessageableChannelFetcher
 from .commands import (
@@ -21,6 +21,7 @@ from .commands import (
     respond_to_summarize_command,
     respond_to_schedule_command,
     respond_to_remind_command,
+    respond_to_lol_query_command,
 )
 from .LFGTracker import LFGTracker
 from .DiscordEvent import DiscordEvent, RemindDeliverPayload, LFGTimeoutPayload
@@ -44,14 +45,13 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
     def __init__(
         self, 
         language_model: LanguageModel,
-        opgg_client: MCPClient,
+        lol_tool_map: MCPToolMap,
         bot: commands.Bot
     ):
         self.__language_model = language_model
         self.__channel_fetcher = MessageableChannelFetcher(bot)
         self.__lfg_tracker = LFGTracker()
-        
-        self.__opgg_client = opgg_client
+        self.__lol_tool_map = lol_tool_map
 
     async def __fetch_channel(self, channel_id: int) -> Messageable | None:
         try:
@@ -306,11 +306,11 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
                 kind=event.EventType.LOL,
                 payload=query
             ):
-                response = respond_to_lol_query_command(
+                response = await respond_to_lol_query_command(
                     query,
                     event.creator_id,
                     event.creator,
-                    self.__opgg_client,
+                    self.__lol_tool_map,
                     self.__new_session()
                 )
                 return ResponderResult(

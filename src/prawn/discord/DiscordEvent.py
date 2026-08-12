@@ -77,6 +77,7 @@ class DiscordEvent:
         LFG_POSTED = LFGPostedPayload
         LFG_REACTION = LFGReactionPayload
         LFG_TIMEOUT = LFGTimeoutPayload
+        LOL = str
 
     def __init__(
         self,

@@ -52,6 +52,24 @@ class StubLanguageModel:
         return [item], None
 
 
+class FakeToolMap:
+    """A minimal MCPToolMap-shaped fake: no tools, and fails loudly if the
+    model tries to call one it was never given."""
+
+    @property
+    def tools(self) -> list[LanguageModel.Tool]:
+        return []
+
+    async def __call__(
+        self, name: str, args: dict[str, Any]
+    ) -> LanguageModel.Tool.Result:
+        raise AssertionError(f"unexpected tool call: {name}({args})")
+
+
+def make_league_tool_map() -> FakeToolMap:
+    return FakeToolMap()
+
+
 class StructuredStubLanguageModel(StubLanguageModel):
     """A LanguageModel stub that always returns a fixed structured payload,
     for testing session.output()-based code paths."""

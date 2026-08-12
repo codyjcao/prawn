@@ -18,6 +18,7 @@ from .commands import (
     ask as _ask,
     remind as _remind,
     lfg as _lfg,
+    lol_query as _lol_query,
 )
 from .DiscordEvent import (
     DiscordEvent, LFGReactionPayload,
@@ -139,6 +140,21 @@ class DiscordEventSource(AsyncIterable[DiscordEvent]):
             await _lfg(
                 interaction, game, players, note, wait_minutes, self.__event_queue
             )
+
+        @self.__bot.tree.command(
+            name="lol",
+            description=(
+                "Ask a general League of Legends question (builds, "
+                "matchups, etc.)"
+            ),
+        )
+        @app_commands.describe(
+            query="What to ask, e.g. 'best build for Ezreal into Zed'"
+        )
+        async def lol(
+            interaction: discord.Interaction, query: str
+        ) -> None:
+            await _lol_query(interaction, query, self.__event_queue)
 
         @self.__bot.event
         async def on_raw_reaction_add(

@@ -3,7 +3,7 @@
 
 __all__ = ("MCPClient", "HTTPConfiguration", "StdioConfiguration")
 
-from typing import NamedTuple, Any
+from typing import NamedTuple, Any, Self
 from contextlib import AsyncExitStack
 
 from tagged_enum import TaggedEnum
@@ -91,6 +91,13 @@ class MCPClient:
         await self.__exit_stack.aclose()
         self.__exit_stack = None
         self.__session = None
+
+    async def __aenter__(self) -> Self:
+        await self.start()
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb) -> None:
+        await self.close()
 
     async def call_tool(
         self,
