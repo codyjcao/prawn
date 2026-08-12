@@ -13,6 +13,7 @@ from prawn.primitives import (
     LanguageModel, Responder, ResponderResult, ScheduledEvent
 )
 from prawn.sessions import LanguageModelSession
+from prawn.tools import MCPClient
 
 from .adapters import MessageableChannelFetcher
 from .commands import (
@@ -40,10 +41,17 @@ MAX_LFG_TIMEOUT_DURATION = timedelta(minutes=90)
 
 
 class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
-    def __init__(self, language_model: LanguageModel, bot: commands.Bot):
+    def __init__(
+        self, 
+        language_model: LanguageModel,
+        opgg_client: MCPClient,
+        bot: commands.Bot
+    ):
         self.__language_model = language_model
         self.__channel_fetcher = MessageableChannelFetcher(bot)
         self.__lfg_tracker = LFGTracker()
+        
+        self.__opgg_client = opgg_client
 
     async def __fetch_channel(self, channel_id: int) -> Messageable | None:
         try:
@@ -291,6 +299,24 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
                                     f"Sorry {mentions}, "
                                     f"everyone else is dead"
                                 )
+                        )
+                    )
+                )
+            case event.EventType(
+                kind=event.EventType.LOL,
+                payload=query
+            ):
+                response = respond_to_lol_query_command(
+                    query,
+                    event.creator_id,
+                    event.creator,
+                    self.__opgg_client,
+                    self.__new_session()
+                )
+                return ResponderResult(
+                    response=DiscordResponse(
+                        response_type=DiscordResponse.ResponseType.REPLY(
+                            response
                         )
                     )
                 )

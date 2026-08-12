@@ -3,9 +3,9 @@
 
 __all__ = ("Responder", "ResponderResult", "ScheduledEvent")
 
+from typing import Hashable, Protocol
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Hashable, Protocol
 
 
 @dataclass(frozen=True)
@@ -27,6 +27,5 @@ class ResponderResult[Event, Response]:
 
 class Responder[Event, Response](Protocol):
     async def respond(
-        self, 
-        event: Event
+        self, event: Event
     ) -> ResponderResult[Event, Response]: ...

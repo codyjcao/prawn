@@ -22,7 +22,7 @@ async def run_discord_bot(
     language_model: LanguageModel,
     bot_token: str,
     event_queue: asyncio.Queue[DiscordEvent] | None = None,
-    name: str = "PrawnAI",
+    name: str = "Prawn",
     guild_id: int | None = None,
     intents: discord.Intents | None = None,
 ) -> None:
