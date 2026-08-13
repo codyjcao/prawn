@@ -14,12 +14,15 @@ _LOL_TOOL_NAMES = (
     "lol_get_champion_analysis",
     "lol_get_champion_synergies",
     "lol_get_lane_matchup_guide",
+    "lol_list_champion_details",
+    "lol_list_lane_meta_champions",
 )
 
 _VAL_TOOL_NAMES = (
     "valorant_list_agent_compositions_for_map",
     "valorant_list_agent_statistics",
     "valorant_list_agents",
+    "valorant_list_maps",
 )
 
 

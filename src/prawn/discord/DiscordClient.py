@@ -77,12 +77,18 @@ class DiscordClient(Connectable):
     async def __aexit__(self, exc_type, exc, tb) -> None:
         await self.close()
 
+    async def sync(self) -> None:
+        """Push the current command tree to Discord. Call this once all
+        commands have been registered onto `bot.tree` (e.g. after
+        constructing DiscordEventSource) - not before, or it'll sync an
+        empty tree. Safe to call more than once; only syncs the first
+        time, since tree.sync() is rate-limited."""
+        if self.__synced:
+            return
+        await self.__bot.tree.sync(guild=self.__guild)
+        self.__synced = True
+
     def _register_handlers(self) -> None:
         @self.__bot.event
         async def on_ready() -> None:
-            # on_ready can fire again on reconnect; tree.sync() is
-            # rate-limited, so only do it once per process.
-            if not self.__synced:
-                await self.__bot.tree.sync(guild=self.__guild)
-                self.__synced = True
             logger.info("[%s] connected as %s", self.__name, self.__bot.user)

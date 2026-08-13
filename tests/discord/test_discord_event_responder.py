@@ -28,6 +28,7 @@ from tests.conftest import (
     make_discord_channel,
     make_discord_interaction,
     make_league_tool_map,
+    make_valorant_tool_map,
 )
 
 
@@ -40,7 +41,8 @@ async def test_system_prompt_present_on_each_invoke():
             return await super().invoke(context, **kwargs)
 
     handler = DiscordEventResponder(
-        RecordingModel(), make_league_tool_map(), make_discord_bot()
+        RecordingModel(), make_league_tool_map(), make_valorant_tool_map(),
+        make_discord_bot()
     )
 
     for _ in range(2):
@@ -68,7 +70,8 @@ async def test_sessions_are_not_shared_across_invocations():
             return await super().invoke(context, **kwargs)
 
     handler = DiscordEventResponder(
-        RecordingModel(), make_league_tool_map(), make_discord_bot()
+        RecordingModel(), make_league_tool_map(), make_valorant_tool_map(),
+        make_discord_bot()
     )
 
     first_event = DiscordEvent(
@@ -93,7 +96,8 @@ async def test_sessions_are_not_shared_across_invocations():
 
 async def test_responds_to_summarize_command():
     handler = DiscordEventResponder(
-        StubLanguageModel(), make_league_tool_map(), make_discord_bot()
+        StubLanguageModel(), make_league_tool_map(), make_valorant_tool_map(),
+        make_discord_bot()
     )
     interaction = make_discord_interaction()
     event = DiscordEvent(
@@ -121,7 +125,9 @@ async def test_summarize_command_gets_history_tool():
             return await super().invoke(context, tools=tools, **kwargs)
 
     bot = make_discord_bot(channel=make_discord_channel([]))
-    handler = DiscordEventResponder(RecordingModel(), make_league_tool_map(), bot)
+    handler = DiscordEventResponder(
+        RecordingModel(), make_league_tool_map(), make_valorant_tool_map(), bot
+    )
     interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
@@ -146,7 +152,9 @@ async def test_summarize_command_with_non_messageable_channel():
     # A channel that isn't Messageable (e.g. a category channel) - the
     # command falls back to a plain text reply instead of a history tool.
     bot = make_discord_bot(channel=object())
-    handler = DiscordEventResponder(RecordingModel(), make_league_tool_map(), bot)
+    handler = DiscordEventResponder(
+        RecordingModel(), make_league_tool_map(), make_valorant_tool_map(), bot
+    )
     interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
@@ -164,7 +172,8 @@ async def test_summarize_command_with_non_messageable_channel():
 
 async def test_responds_to_ask_command():
     handler = DiscordEventResponder(
-        StubLanguageModel(), make_league_tool_map(), make_discord_bot()
+        StubLanguageModel(), make_league_tool_map(), make_valorant_tool_map(),
+        make_discord_bot()
     )
     interaction = make_discord_interaction()
     event = DiscordEvent(
@@ -192,7 +201,9 @@ async def test_ask_command_gets_history_tool():
             return await super().invoke(context, tools=tools, **kwargs)
 
     bot = make_discord_bot(channel=make_discord_channel([]))
-    handler = DiscordEventResponder(RecordingModel(), make_league_tool_map(), bot)
+    handler = DiscordEventResponder(
+        RecordingModel(), make_league_tool_map(), make_valorant_tool_map(), bot
+    )
     interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
@@ -215,7 +226,9 @@ async def test_ask_command_with_non_messageable_channel():
             return await super().invoke(context, **kwargs)
 
     bot = make_discord_bot(channel=object())
-    handler = DiscordEventResponder(RecordingModel(), make_league_tool_map(), bot)
+    handler = DiscordEventResponder(
+        RecordingModel(), make_league_tool_map(), make_valorant_tool_map(), bot
+    )
     interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
@@ -239,6 +252,7 @@ async def test_responds_to_schedule_command():
             "duration_minutes": 90,
         }),
         make_league_tool_map(),
+        make_valorant_tool_map(),
         make_discord_bot(),
     )
     interaction = make_discord_interaction()
@@ -267,7 +281,8 @@ async def test_responds_to_schedule_command():
 
 async def test_schedule_command_with_no_guild_short_circuits():
     handler = DiscordEventResponder(
-        StubLanguageModel(), make_league_tool_map(), make_discord_bot()
+        StubLanguageModel(), make_league_tool_map(), make_valorant_tool_map(),
+        make_discord_bot()
     )
     interaction = make_discord_interaction()
     interaction.guild_id = None
@@ -293,6 +308,7 @@ async def test_responds_to_remind_command():
             "remind_at": "2026-01-01T00:10:00+00:00",
         }),
         make_league_tool_map(),
+        make_valorant_tool_map(),
         make_discord_bot(),
     )
     interaction = make_discord_interaction()
@@ -321,7 +337,8 @@ async def test_responds_to_remind_command():
 
 async def test_remind_deliver_produces_channel_message():
     handler = DiscordEventResponder(
-        StubLanguageModel(), make_league_tool_map(), make_discord_bot()
+        StubLanguageModel(), make_league_tool_map(), make_valorant_tool_map(),
+        make_discord_bot()
     )
     event = DiscordEvent(
         channel_id=555,
@@ -342,7 +359,8 @@ async def test_remind_deliver_produces_channel_message():
 
 async def test_responds_to_lfg_command():
     handler = DiscordEventResponder(
-        StubLanguageModel(), make_league_tool_map(), make_discord_bot()
+        StubLanguageModel(), make_league_tool_map(), make_valorant_tool_map(),
+        make_discord_bot()
     )
     interaction = make_discord_interaction()
     event = DiscordEvent(
@@ -366,7 +384,8 @@ async def test_responds_to_lfg_command():
 
 async def test_lfg_posted_schedules_timeout_with_default_wait_minutes():
     handler = DiscordEventResponder(
-        StubLanguageModel(), make_league_tool_map(), make_discord_bot()
+        StubLanguageModel(), make_league_tool_map(), make_valorant_tool_map(),
+        make_discord_bot()
     )
     event = DiscordEvent(
         channel_id=555,
@@ -388,7 +407,8 @@ async def test_lfg_posted_schedules_timeout_with_default_wait_minutes():
 
 async def test_lfg_posted_uses_requested_wait_minutes():
     handler = DiscordEventResponder(
-        StubLanguageModel(), make_league_tool_map(), make_discord_bot()
+        StubLanguageModel(), make_league_tool_map(), make_valorant_tool_map(),
+        make_discord_bot()
     )
     event = DiscordEvent(
         channel_id=555,
@@ -405,7 +425,8 @@ async def test_lfg_posted_uses_requested_wait_minutes():
 
 async def test_lfg_posted_clamps_wait_minutes_to_max():
     handler = DiscordEventResponder(
-        StubLanguageModel(), make_league_tool_map(), make_discord_bot()
+        StubLanguageModel(), make_league_tool_map(), make_valorant_tool_map(),
+        make_discord_bot()
     )
     event = DiscordEvent(
         channel_id=555,
@@ -422,7 +443,8 @@ async def test_lfg_posted_clamps_wait_minutes_to_max():
 
 async def test_lfg_reaction_below_threshold_produces_no_response():
     handler = DiscordEventResponder(
-        StubLanguageModel(), make_league_tool_map(), make_discord_bot()
+        StubLanguageModel(), make_league_tool_map(), make_valorant_tool_map(),
+        make_discord_bot()
     )
     await handler.respond(DiscordEvent(
         channel_id=555,
@@ -444,7 +466,8 @@ async def test_lfg_reaction_below_threshold_produces_no_response():
 
 async def test_lfg_reaction_at_threshold_completes_party():
     handler = DiscordEventResponder(
-        StubLanguageModel(), make_league_tool_map(), make_discord_bot()
+        StubLanguageModel(), make_league_tool_map(), make_valorant_tool_map(),
+        make_discord_bot()
     )
     await handler.respond(DiscordEvent(
         channel_id=555,
@@ -477,7 +500,8 @@ async def test_lfg_reaction_at_threshold_completes_party():
 
 async def test_lfg_reaction_on_untracked_message_is_noop():
     handler = DiscordEventResponder(
-        StubLanguageModel(), make_league_tool_map(), make_discord_bot()
+        StubLanguageModel(), make_league_tool_map(), make_valorant_tool_map(),
+        make_discord_bot()
     )
 
     result = await handler.respond(DiscordEvent(
@@ -493,7 +517,8 @@ async def test_lfg_reaction_on_untracked_message_is_noop():
 
 async def test_lfg_timeout_on_tracked_message_announces_and_clears_state():
     handler = DiscordEventResponder(
-        StubLanguageModel(), make_league_tool_map(), make_discord_bot()
+        StubLanguageModel(), make_league_tool_map(), make_valorant_tool_map(),
+        make_discord_bot()
     )
     await handler.respond(DiscordEvent(
         channel_id=555,
@@ -534,7 +559,8 @@ async def test_lfg_timeout_on_tracked_message_announces_and_clears_state():
 
 async def test_lfg_timeout_on_untracked_message_is_noop():
     handler = DiscordEventResponder(
-        StubLanguageModel(), make_league_tool_map(), make_discord_bot()
+        StubLanguageModel(), make_league_tool_map(), make_valorant_tool_map(),
+        make_discord_bot()
     )
 
     result = await handler.respond(DiscordEvent(

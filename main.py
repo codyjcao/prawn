@@ -26,10 +26,16 @@ async def main() -> None:
     language_model = ConcreteLanguageModelPrimitives(
         openai_api_key
     ).make_language_model(model_type=LanguageModelType.GPT_5_4)
+    guild_id = os.environ.get("DISCORD_GUILD_ID")
+    try:
+        guild_id = int(guild_id) if guild_id else None
+    except Exception as e:
+        guild_id = None
 
     await run_discord_bot(
         language_model=language_model,
         bot_token=bot_token,
+        guild_id=guild_id
     )
 
 

@@ -34,12 +34,16 @@ async def respond_to_lol_query_command(
     tool_map: MCPToolMap,
     session: LanguageModelSession,
 ) -> str:
-    await session.input(
-        "**Utilize the provided League of Legends tools to assist with the"
-        " League of Legends-related query.**",
+    await session.input(SYSTEM_PROMPT,
         role=LanguageModel.ContextItem.Role.SYSTEM
     )
     query_message = f"[{author} ({str(author_id)})] {query}"
     await session.input(query_message)
     logging.info(query_message)
     return await session.respond(tool_caller=tool_map, tools=tool_map.tools)
+
+
+SYSTEM_PROMPT = """
+## Task
+Utilize the tools provided to assist with League of Legends queries.
+"""

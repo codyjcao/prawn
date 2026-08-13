@@ -19,6 +19,7 @@ from .commands import (
     remind as _remind,
     lfg as _lfg,
     lol_query as _lol_query,
+    valorant_query as _valorant_query,
 )
 from .DiscordEvent import (
     DiscordEvent, LFGReactionPayload,
@@ -155,6 +156,21 @@ class DiscordEventSource(AsyncIterable[DiscordEvent]):
             interaction: discord.Interaction, query: str
         ) -> None:
             await _lol_query(interaction, query, self.__event_queue)
+
+        @self.__bot.tree.command(
+            name="valorant",
+            description=(
+                "Ask a general Valorant question (agents, maps, "
+                "compositions, etc.)"
+            ),
+        )
+        @app_commands.describe(
+            query="What to ask, e.g. 'best agent comp for Bind'"
+        )
+        async def valorant(
+            interaction: discord.Interaction, query: str
+        ) -> None:
+            await _valorant_query(interaction, query, self.__event_queue)
 
         @self.__bot.event
         async def on_raw_reaction_add(

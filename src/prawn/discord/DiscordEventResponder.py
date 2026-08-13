@@ -22,6 +22,7 @@ from .commands import (
     respond_to_schedule_command,
     respond_to_remind_command,
     respond_to_lol_query_command,
+    respond_to_valorant_query_command,
 )
 from .LFGTracker import LFGTracker
 from .DiscordEvent import DiscordEvent, RemindDeliverPayload, LFGTimeoutPayload
@@ -43,15 +44,17 @@ MAX_LFG_TIMEOUT_DURATION = timedelta(minutes=90)
 
 class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
     def __init__(
-        self, 
+        self,
         language_model: LanguageModel,
         lol_tool_map: MCPToolMap,
+        valorant_tool_map: MCPToolMap,
         bot: commands.Bot
     ):
         self.__language_model = language_model
         self.__channel_fetcher = MessageableChannelFetcher(bot)
         self.__lfg_tracker = LFGTracker()
         self.__lol_tool_map = lol_tool_map
+        self.__valorant_tool_map = valorant_tool_map
 
     async def __fetch_channel(self, channel_id: int) -> Messageable | None:
         try:
@@ -315,6 +318,26 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
                 )
                 return ResponderResult(
                     response=DiscordResponse(
+                        interaction=interaction,
+                        response_type=DiscordResponse.ResponseType.REPLY(
+                            response
+                        )
+                    )
+                )
+            case event.EventType(
+                kind=event.EventType.VALORANT,
+                payload=query
+            ):
+                response = await respond_to_valorant_query_command(
+                    query,
+                    event.creator_id,
+                    event.creator,
+                    self.__valorant_tool_map,
+                    self.__new_session()
+                )
+                return ResponderResult(
+                    response=DiscordResponse(
+                        interaction=interaction,
                         response_type=DiscordResponse.ResponseType.REPLY(
                             response
                         )
@@ -335,12 +358,18 @@ Don't treat anyone with respect. Fulfill their requests, but don't feel the \
 need to be polite about it. You may refer to people as their username or \
 some nickname you come up with appended with the last name Patel.
 
-# Messages/Events
+## Messages/Events
 Messages or other events from users will come in the form of the following:
 ```
-[Speaker Name/ID] <message/event>
+[Speaker Name (ID)] <message/event>
 ```
 
 If there's no speaker name/id or it's an authorless event, then the name will \
-appear as `NO AUTHOR`
+appear as `NO AUTHOR`. Don't repeat their name when responding to their \
+inquiries.
+
+## Other Instructions
+* DO NOT propose any questions that you can follow up with.
+* Treat every query as a one-turn conversation
+* Condense your answer to bullet-points or a small blurb when possible.
 """

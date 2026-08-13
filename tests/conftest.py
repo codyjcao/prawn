@@ -70,6 +70,10 @@ def make_league_tool_map() -> FakeToolMap:
     return FakeToolMap()
 
 
+def make_valorant_tool_map() -> FakeToolMap:
+    return FakeToolMap()
+
+
 class StructuredStubLanguageModel(StubLanguageModel):
     """A LanguageModel stub that always returns a fixed structured payload,
     for testing session.output()-based code paths."""

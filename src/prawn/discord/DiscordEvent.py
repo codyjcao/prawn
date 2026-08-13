@@ -78,6 +78,7 @@ class DiscordEvent:
         LFG_REACTION = LFGReactionPayload
         LFG_TIMEOUT = LFGTimeoutPayload
         LOL = str
+        VALORANT = str
 
     def __init__(
         self,
