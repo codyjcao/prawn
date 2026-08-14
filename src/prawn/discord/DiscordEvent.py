@@ -1,13 +1,25 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-__all__ = ("DiscordEvent", "ScheduleRequest")
+__all__ = ("AskMode", "AskRequest", "DiscordEvent", "ScheduleRequest")
 
 from datetime import datetime, timezone
+from enum import Enum
 from typing import NamedTuple
 from tagged_enum import TaggedEnum
 
 import discord
+
+
+class AskMode(str, Enum):
+    GENERAL = "General"
+    LEAGUE_OF_LEGENDS = "League of Legends"
+    VALORANT = "Valorant"
+
+
+class AskRequest(NamedTuple):
+    question: str
+    mode: AskMode
 
 
 class ScheduleRequest(NamedTuple):
@@ -69,7 +81,7 @@ class DiscordEvent:
 
     class EventType(TaggedEnum):
         SUMMARIZE_TIMEFRAME = str | None # optional lookback window
-        QUESTION = str
+        ASK = AskRequest
         SCHEDULE = ScheduleRequest
         REMIND = RemindRequest
         REMIND_DELIVER = RemindDeliverPayload

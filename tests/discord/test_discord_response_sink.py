@@ -36,7 +36,7 @@ async def test_push_reply_sends_via_interaction_followup():
         response_type=DiscordResponse.ResponseType.REPLY("hello"),
     )
 
-    await sink.push(response)
+    await sink.put(response)
 
     interaction.followup.send.assert_called_once_with("hello")
 
@@ -69,7 +69,7 @@ async def test_push_scheduled_sends_confirmation():
         ),
     )
 
-    await sink.push(response)
+    await sink.put(response)
 
     bot.fetch_guild.assert_awaited_once_with(123)
     guild.create_scheduled_event.assert_awaited_once()
@@ -94,7 +94,7 @@ async def test_push_remind_ack_sends_confirmation():
         response_type=DiscordResponse.ResponseType.REMIND_ACK(ack),
     )
 
-    await sink.push(response)
+    await sink.put(response)
 
     sent_message = interaction.followup.send.call_args.args[0]
     assert "take out the trash" in sent_message
@@ -116,7 +116,7 @@ async def test_push_remind_message_sends_channel_message():
         ),
     )
 
-    await sink.push(response)
+    await sink.put(response)
 
     bot.fetch_channel.assert_awaited_once_with(555)
     channel.send.assert_awaited_once_with("take out the trash")
@@ -141,7 +141,7 @@ async def test_push_lfg_invite_sends_message_and_enqueues_posted_event():
         ),
     )
 
-    await sink.push(response)
+    await sink.put(response)
 
     interaction.followup.send.assert_awaited_once()
     args, kwargs = interaction.followup.send.call_args
@@ -172,7 +172,7 @@ async def test_push_lfg_ready_sends_channel_message():
         ),
     )
 
-    await sink.push(response)
+    await sink.put(response)
 
     bot.fetch_channel.assert_awaited_once_with(555)
     channel.send.assert_awaited_once_with("party's ready: <@1>")
@@ -194,7 +194,7 @@ async def test_push_lfg_timeout_sends_channel_message():
         ),
     )
 
-    await sink.push(response)
+    await sink.put(response)
 
     bot.fetch_channel.assert_awaited_once_with(555)
     channel.send.assert_awaited_once_with(

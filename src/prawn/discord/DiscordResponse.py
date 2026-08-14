@@ -67,7 +67,7 @@ class LFGTimeoutResponse(NamedTuple):
 
 class DiscordResponse:
     """Bot-originated outbound payloads, delivered via
-    DiscordResponseSink.push().
+    DiscordResponseSink.put().
     Not an Event: responses have no meaningful timestamp of their own, and
     carry their own reply-address (the interaction to deliver through, or
     None for channel-targeted responses with no backing interaction)

@@ -3,6 +3,7 @@
 
 __all__ = ("LanguageModelSession",)
 
+import logging
 from typing import Any, Type, AsyncIterable, Awaitable, Callable, Self
 from asyncio import Lock
 
@@ -11,6 +12,8 @@ from pydantic import BaseModel
 from prawn.util import PydanticBackedJSONSchema
 from prawn.primitives import LanguageModel
 from prawn.protocols import JSONSchema
+
+logger = logging.getLogger(__name__)
 
 
 class LanguageModelSession:
@@ -113,7 +116,20 @@ class LanguageModelSession:
                                     f"Model called tool {name!r} but no "
                                     "tool_caller was provided"
                                 )
-                            result = await tool_caller(name, args)
+                            logger.info("Calling tool %s", name)
+                            logger.debug(
+                                "Calling tool %s with args %r", name, args
+                            )
+                            try:
+                                result = await tool_caller(name, args)
+                            except Exception:
+                                logger.exception(
+                                    "Tool %s raised", name
+                                )
+                                raise
+                            logger.debug(
+                                "Tool %s returned %r", name, result
+                            )
                             if not self.__language_model.supports_images:
                                 result = LanguageModel.Tool.Result(
                                     result.text

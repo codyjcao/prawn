@@ -8,7 +8,7 @@ import logging
 import discord
 from discord.ext import commands
 
-from prawn.protocols import AsyncPushable, AsyncPuttable
+from prawn.protocols import AsyncPuttable
 
 from .adapters import MessageableChannelFetcher
 from .commands import render_invite_text
@@ -20,8 +20,27 @@ from .DiscordResponse import DiscordResponse, ScheduleResponse
 
 logger = logging.getLogger(__name__)
 
+# Discord hard-caps a message's `content` at 2000 characters, regardless of
+# Nitro/boost status (that only affects what users can type client-side).
+_MESSAGE_LIMIT = 2000
 
-class DiscordResponseSink(AsyncPushable[DiscordResponse]):
+
+def _chunk_message(text: str, limit: int = _MESSAGE_LIMIT) -> list[str]:
+    """Split text into <=limit-character pieces, preferring to break on a
+    newline so formatting/code blocks don't get split mid-line."""
+    chunks: list[str] = []
+    remaining = text
+    while len(remaining) > limit:
+        split_at = remaining.rfind("\n", 0, limit)
+        if split_at <= 0:
+            split_at = limit
+        chunks.append(remaining[:split_at])
+        remaining = remaining[split_at:].lstrip("\n")
+    chunks.append(remaining)
+    return chunks
+
+
+class DiscordResponseSink(AsyncPuttable[DiscordResponse]):
     def __init__(
         self,
         bot: commands.Bot,
@@ -31,7 +50,15 @@ class DiscordResponseSink(AsyncPushable[DiscordResponse]):
         self.__event_queue = event_queue
         self.__channel_fetcher = MessageableChannelFetcher(bot)
 
-    async def push(self, item: DiscordResponse):
+    async def __send_followup(
+        self,
+        interaction: discord.Interaction,
+        message: str
+    ) -> None:
+        for chunk in _chunk_message(message):
+            await interaction.followup.send(chunk)
+
+    async def put(self, item: DiscordResponse) -> None:
         match item.type:
             case DiscordResponse.ResponseType(
                 kind=DiscordResponse.ResponseType.REPLY,
@@ -39,7 +66,7 @@ class DiscordResponseSink(AsyncPushable[DiscordResponse]):
             ):
                 interaction = item._backing_interaction
                 assert interaction is not None
-                await interaction.followup.send(reply)
+                await self.__send_followup(interaction, reply)
             case DiscordResponse.ResponseType(
                 kind=DiscordResponse.ResponseType.SCHEDULED,
                 payload=schedule_response
@@ -62,7 +89,8 @@ class DiscordResponseSink(AsyncPushable[DiscordResponse]):
                 remind_at = discord.utils.format_dt(
                     ack.remind_at, style="f"
                 )
-                await interaction.followup.send(
+                await self.__send_followup(
+                    interaction,
                     f"I'll remind you about \"{ack.message}\" at "
                     f"{remind_at}."
                 )
@@ -129,7 +157,8 @@ class DiscordResponseSink(AsyncPushable[DiscordResponse]):
     async def __send_to_channel(self, channel_id: int, message: str) -> None:
         try:
             channel = await self.__channel_fetcher.fetch(channel_id)
-            await channel.send(message)
+            for chunk in _chunk_message(message):
+                await channel.send(chunk)
         except (ValueError, discord.DiscordException):
             logger.exception(
                 "Failed to deliver message to channel %s", channel_id

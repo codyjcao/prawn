@@ -52,6 +52,57 @@ class StubLanguageModel:
         return [item], None
 
 
+class FakeTool:
+    def __init__(self, name: str):
+        self._name = name
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    @property
+    def description(self) -> str:
+        return f"Fake {self._name} tool"
+
+    @property
+    def arguments(self) -> list[LanguageModel.Tool.Argument]:
+        return []
+
+    async def execute(
+        self, args: dict[str, Any]
+    ) -> LanguageModel.Tool.Result:
+        return LanguageModel.Tool.Result(f"{self._name} result")
+
+
+class FakeToolMap:
+    """A minimal MCPToolMap-shaped fake with observable dispatches."""
+
+    def __init__(self, *tool_names: str):
+        self._tools = [FakeTool(name) for name in tool_names]
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+
+    @property
+    def tools(self) -> list[LanguageModel.Tool]:
+        return list(self._tools)
+
+    async def __call__(
+        self, name: str, args: dict[str, Any]
+    ) -> LanguageModel.Tool.Result:
+        self.calls.append((name, args))
+        for tool in self._tools:
+            if tool.name == name:
+                return await tool.execute(args)
+        raise AssertionError(f"unexpected tool call: {name}({args})")
+
+
+def make_league_tool_map() -> FakeToolMap:
+    return FakeToolMap("lol_test_tool")
+
+
+def make_valorant_tool_map() -> FakeToolMap:
+    return FakeToolMap("valorant_test_tool")
+
+
 class StructuredStubLanguageModel(StubLanguageModel):
     """A LanguageModel stub that always returns a fixed structured payload,
     for testing session.output()-based code paths."""
