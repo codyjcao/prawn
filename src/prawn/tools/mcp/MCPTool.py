@@ -13,11 +13,19 @@ from .MCPClient import MCPClient
 
 
 class MCPTool(LanguageModel.Tool):
-    def __init__(self, client: MCPClient, tool: Tool):
+    def __init__(
+        self,
+        client: MCPClient,
+        tool: Tool,
+        argument_description_overrides: dict[str, str] | None = None,
+    ):
         self.__client = client
         self.__name = tool.name
         self.__description = tool.description or ""
         self.__input_schema = tool.inputSchema
+        self.__argument_description_overrides = (
+            argument_description_overrides or {}
+        )
 
     @property
     def name(self) -> str:
@@ -25,7 +33,9 @@ class MCPTool(LanguageModel.Tool):
 
     @property
     def arguments(self) -> list[LanguageModel.Tool.Argument]:
-        return MCPTool.__unpack_arguments(self.__input_schema)
+        return MCPTool.__unpack_arguments(
+            self.__input_schema, self.__argument_description_overrides
+        )
 
     @property
     def description(self) -> str:
@@ -60,7 +70,8 @@ class MCPTool(LanguageModel.Tool):
 
     @staticmethod
     def __unpack_arguments(
-        input_schema: dict[str, Any]
+        input_schema: dict[str, Any],
+        description_overrides: dict[str, str],
     ) -> list[LanguageModel.Tool.Argument]:
         properties = cast(dict[str, Any], input_schema.get("properties", {}))
         required = input_schema.get("required", ())
@@ -68,7 +79,11 @@ class MCPTool(LanguageModel.Tool):
         return [
             LanguageModel.Tool.Argument(
                 name=name,
-                description=schema.get("description", ""),
+                description=(
+                    description_overrides[name]
+                    if name in description_overrides
+                    else schema.get("description", "")
+                ),
                 data_type=MCPTool.__JSON_SCHEMA_TYPES.get(
                     schema.get("type"), str
                 ),

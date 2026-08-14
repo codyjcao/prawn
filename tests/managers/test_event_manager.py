@@ -47,7 +47,7 @@ async def test_run_events_partitioned_forwards_response_to_sink():
     )
 
     sink = MagicMock()
-    sink.push = AsyncMock()
+    sink.put = AsyncMock()
 
     manager = EventManager[FakeEvent, FakeEvent](
         responder=responder,
@@ -59,7 +59,7 @@ async def test_run_events_partitioned_forwards_response_to_sink():
     await asyncio.sleep(0)
     await manager.stop()
 
-    sink.push.assert_called_once_with(outbound)
+    sink.put.assert_called_once_with(outbound)
 
 
 async def test_run_events_partitioned_skips_none_response():
@@ -67,7 +67,7 @@ async def test_run_events_partitioned_skips_none_response():
     responder.respond = AsyncMock(return_value=ResponderResult())
 
     sink = MagicMock()
-    sink.push = AsyncMock()
+    sink.put = AsyncMock()
 
     manager = EventManager[FakeEvent, FakeEvent](
         responder=responder,
@@ -79,7 +79,7 @@ async def test_run_events_partitioned_skips_none_response():
     await asyncio.sleep(0)
     await manager.stop()
 
-    sink.push.assert_not_called()
+    sink.put.assert_not_called()
 
 
 async def test_partitioned_dispatch_allows_concurrent_partitions():
@@ -105,7 +105,7 @@ async def test_partitioned_dispatch_allows_concurrent_partitions():
     responder.respond = AsyncMock(side_effect=respond)
 
     sink = MagicMock()
-    sink.push = AsyncMock()
+    sink.put = AsyncMock()
     event_a = make_inbound(channel=111)
     event_b = make_inbound(channel=222)
 
@@ -148,7 +148,7 @@ async def test_partitioned_dispatch_serializes_same_partition():
     responder.respond = AsyncMock(side_effect=respond)
 
     sink = MagicMock()
-    sink.push = AsyncMock()
+    sink.put = AsyncMock()
     event_first = make_inbound(channel=111, content="first")
     event_second = make_inbound(channel=111, content="second")
 
@@ -193,7 +193,7 @@ async def test_scheduled_event_is_redelivered_after_delay():
     responder.respond = AsyncMock(side_effect=respond)
 
     sink = MagicMock()
-    sink.push = AsyncMock()
+    sink.put = AsyncMock()
 
     manager = EventManager[FakeEvent, FakeEvent](
         responder=responder,
@@ -207,7 +207,7 @@ async def test_scheduled_event_is_redelivered_after_delay():
     await manager.stop()
 
     responder.respond.assert_any_call(scheduled_inbound)
-    sink.push.assert_called_once()
+    sink.put.assert_called_once()
 
 
 async def test_cancel_prevents_scheduled_event_from_redelivering():
@@ -234,7 +234,7 @@ async def test_cancel_prevents_scheduled_event_from_redelivering():
     responder.respond = AsyncMock(side_effect=respond)
 
     sink = MagicMock()
-    sink.push = AsyncMock()
+    sink.put = AsyncMock()
 
     manager = EventManager[FakeEvent, FakeEvent](
         responder=responder,

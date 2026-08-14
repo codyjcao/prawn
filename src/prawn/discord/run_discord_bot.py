@@ -68,7 +68,7 @@ async def run_discord_bot(
             logger.info("Syncing command tree...")
             await discord_client.sync()
             logger.info("Command tree synced.")
-
+            
             event_manager = EventManager[DiscordEvent, DiscordResponse](
                 responder=responder,
                 source=source,

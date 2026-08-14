@@ -13,7 +13,7 @@ from prawn.primitives import (
     LanguageModel, Responder, ResponderResult, ScheduledEvent
 )
 from prawn.sessions import LanguageModelSession
-from prawn.tools import MCPClient, MCPToolMap
+from prawn.tools import MCPToolMap
 
 from .adapters import MessageableChannelFetcher
 from .commands import (
@@ -21,11 +21,11 @@ from .commands import (
     respond_to_summarize_command,
     respond_to_schedule_command,
     respond_to_remind_command,
-    respond_to_lol_query_command,
-    respond_to_valorant_query_command,
 )
 from .LFGTracker import LFGTracker
-from .DiscordEvent import DiscordEvent, RemindDeliverPayload, LFGTimeoutPayload
+from .DiscordEvent import (
+    AskMode, DiscordEvent, RemindDeliverPayload, LFGTimeoutPayload,
+)
 from .DiscordResponse import (
     DiscordResponse,
     ScheduleResponse,
@@ -108,15 +108,21 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
                     )
                 )
             case event.EventType(
-                kind=event.EventType.QUESTION,
-                payload=question
+                kind=event.EventType.ASK,
+                payload=request,
             ):
                 channel = await self.__fetch_channel(channel_id)
+                tool_map = {
+                    AskMode.LEAGUE_OF_LEGENDS: self.__lol_tool_map,
+                    AskMode.VALORANT: self.__valorant_tool_map,
+                }.get(request.mode)
                 response = await respond_to_ask_command(
                     channel=channel,
+                    author_id=event.creator_id,
                     author=event.creator,
-                    question=question,
-                    session=self.__new_session()
+                    request=request,
+                    session=self.__new_session(),
+                    tool_map=tool_map,
                 )
                 return ResponderResult(
                     response=DiscordResponse(
@@ -302,44 +308,6 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
                                     f"Sorry {mentions}, "
                                     f"everyone else is dead"
                                 )
-                        )
-                    )
-                )
-            case event.EventType(
-                kind=event.EventType.LOL,
-                payload=query
-            ):
-                response = await respond_to_lol_query_command(
-                    query,
-                    event.creator_id,
-                    event.creator,
-                    self.__lol_tool_map,
-                    self.__new_session()
-                )
-                return ResponderResult(
-                    response=DiscordResponse(
-                        interaction=interaction,
-                        response_type=DiscordResponse.ResponseType.REPLY(
-                            response
-                        )
-                    )
-                )
-            case event.EventType(
-                kind=event.EventType.VALORANT,
-                payload=query
-            ):
-                response = await respond_to_valorant_query_command(
-                    query,
-                    event.creator_id,
-                    event.creator,
-                    self.__valorant_tool_map,
-                    self.__new_session()
-                )
-                return ResponderResult(
-                    response=DiscordResponse(
-                        interaction=interaction,
-                        response_type=DiscordResponse.ResponseType.REPLY(
-                            response
                         )
                     )
                 )

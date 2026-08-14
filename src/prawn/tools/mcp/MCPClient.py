@@ -11,7 +11,13 @@ from tagged_enum import TaggedEnum
 from mcp.client.streamable_http import streamable_http_client
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
-from mcp.types import CallToolResult, Tool
+from mcp.types import (
+    CallToolResult,
+    CallToolRequest,
+    CallToolRequestParams,
+    ClientRequest,
+    Tool,
+)
 
 
 class HTTPConfiguration(NamedTuple):
@@ -104,8 +110,22 @@ class MCPClient:
         name: str,
         arguments: dict[str, Any]
     ) -> CallToolResult:
+        # Not using ClientSession.call_tool() directly: it validates
+        # structuredContent against the tool's outputSchema and raises if
+        # the server advertised a schema but didn't honor it (seen from
+        # OPGG's MCP server). We only ever read `.content`, so skip that
+        # validation by sending the request ourselves.
         session = self.__require_session()
-        return await session.call_tool(name=name, arguments=arguments)
+        return await session.send_request(
+            ClientRequest(
+                CallToolRequest(
+                    params=CallToolRequestParams(
+                        name=name, arguments=arguments
+                    )
+                )
+            ),
+            CallToolResult,
+        )
 
     async def list_tools(self) -> list[Tool]:
         session = self.__require_session()

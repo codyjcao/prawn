@@ -6,6 +6,8 @@ from datetime import timedelta
 
 from prawn.primitives import LanguageModel
 from prawn.discord.DiscordEvent import (
+    AskMode,
+    AskRequest,
     DiscordEvent,
     LFGPostedPayload,
     LFGReactionPayload,
@@ -76,11 +78,15 @@ async def test_sessions_are_not_shared_across_invocations():
 
     first_event = DiscordEvent(
         interaction=make_discord_interaction(),
-        event_type=DiscordEvent.EventType.QUESTION("first question"),
+        event_type=DiscordEvent.EventType.ASK(
+            AskRequest("first question", AskMode.GENERAL)
+        ),
     )
     second_event = DiscordEvent(
         interaction=make_discord_interaction(),
-        event_type=DiscordEvent.EventType.QUESTION("second question"),
+        event_type=DiscordEvent.EventType.ASK(
+            AskRequest("second question", AskMode.GENERAL)
+        ),
     )
 
     await handler.respond(first_event)
@@ -178,8 +184,8 @@ async def test_responds_to_ask_command():
     interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
-        event_type=DiscordEvent.EventType.QUESTION(
-            "what do you think of this?"
+        event_type=DiscordEvent.EventType.ASK(
+            AskRequest("what do you think of this?", AskMode.GENERAL)
         ),
     )
 
@@ -207,7 +213,9 @@ async def test_ask_command_gets_history_tool():
     interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
-        event_type=DiscordEvent.EventType.QUESTION("hm?"),
+        event_type=DiscordEvent.EventType.ASK(
+            AskRequest("hm?", AskMode.GENERAL)
+        ),
     )
 
     await handler.respond(event)
@@ -232,7 +240,9 @@ async def test_ask_command_with_non_messageable_channel():
     interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
-        event_type=DiscordEvent.EventType.QUESTION("hm?"),
+        event_type=DiscordEvent.EventType.ASK(
+            AskRequest("hm?", AskMode.GENERAL)
+        ),
     )
 
     result = await handler.respond(event)
@@ -241,6 +251,88 @@ async def test_ask_command_with_non_messageable_channel():
     assert len(captured) == 1
     assert response is not None
     assert response.type.payload == "mock response"
+
+
+async def test_ask_modes_only_enable_their_relevant_tools_and_prompt():
+    cases = (
+        (AskMode.LEAGUE_OF_LEGENDS, "lol_test_tool", "League of Legends"),
+        (AskMode.VALORANT, "valorant_test_tool", "Valorant"),
+    )
+
+    for mode, expected_tool, expected_prompt in cases:
+        captured_context = []
+        captured_tools = []
+
+        class RecordingModel(StubLanguageModel):
+            async def invoke(self, context, tools=None, **kwargs):
+                captured_context.append(list(context))
+                captured_tools.append(tools)
+                return await super().invoke(context, tools=tools, **kwargs)
+
+        handler = DiscordEventResponder(
+            RecordingModel(),
+            make_league_tool_map(),
+            make_valorant_tool_map(),
+            make_discord_bot(),
+        )
+        event = DiscordEvent(
+            interaction=make_discord_interaction(),
+            event_type=DiscordEvent.EventType.ASK(
+                AskRequest("what should I play?", mode)
+            ),
+        )
+
+        await handler.respond(event)
+
+        tool_names = {tool.name for tool in captured_tools[0]}
+        assert tool_names == {expected_tool, "fetch_message_history"}
+
+        text_items = [
+            item.content.payload
+            for item in captured_context[0]
+            if item.content.kind is LanguageModel.ContextItem.Content.TEXT
+        ]
+        assert any(expected_prompt in text for text in text_items)
+        assert any(
+            "[Codes (222)] what should I play?" in text
+            for text in text_items
+        )
+
+
+async def test_game_ask_routes_calls_to_selected_tool_map():
+    league_tools = make_league_tool_map()
+    valorant_tools = make_valorant_tool_map()
+
+    class ToolCallingModel(StubLanguageModel):
+        def __init__(self):
+            self.invocations = 0
+
+        async def invoke(self, context, **kwargs):
+            self.invocations += 1
+            if self.invocations == 1:
+                return [self.make_context_item(
+                    role=LanguageModel.ContextItem.Role.ASSISTANT,
+                    content=LanguageModel.ContextItem.Content.TOOL_CALL(
+                        ("call-1", "lol_test_tool", {})
+                    ),
+                )], None
+            return await super().invoke(context, **kwargs)
+
+    handler = DiscordEventResponder(
+        ToolCallingModel(), league_tools, valorant_tools, make_discord_bot()
+    )
+    event = DiscordEvent(
+        interaction=make_discord_interaction(),
+        event_type=DiscordEvent.EventType.ASK(
+            AskRequest("analyze this matchup", AskMode.LEAGUE_OF_LEGENDS)
+        ),
+    )
+
+    result = await handler.respond(event)
+
+    assert result.response is not None
+    assert league_tools.calls == [("lol_test_tool", {})]
+    assert valorant_tools.calls == []
 
 
 async def test_responds_to_schedule_command():

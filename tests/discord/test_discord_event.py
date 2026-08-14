@@ -4,26 +4,29 @@
 from datetime import datetime, timezone
 
 from prawn.discord.DiscordEvent import (
-    DiscordEvent, LFGTimeoutPayload, ScheduleRequest,
+    AskMode, AskRequest, DiscordEvent, LFGTimeoutPayload, ScheduleRequest,
 )
 from tests.conftest import make_discord_interaction
 
 
-def test_question_event_content():
+def test_ask_event_content():
     interaction = make_discord_interaction()
+    request = AskRequest("what do you think?", AskMode.GENERAL)
     event = DiscordEvent(
         interaction=interaction,
-        event_type=DiscordEvent.EventType.QUESTION("what do you think?"),
+        event_type=DiscordEvent.EventType.ASK(request),
     )
-    assert event.type.kind is DiscordEvent.EventType.QUESTION
-    assert event.type.payload == "what do you think?"
+    assert event.type.kind is DiscordEvent.EventType.ASK
+    assert event.type.payload == request
 
 
-def test_question_event_timestamp_is_interaction_created_at():
+def test_ask_event_timestamp_is_interaction_created_at():
     interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
-        event_type=DiscordEvent.EventType.QUESTION("hi"),
+        event_type=DiscordEvent.EventType.ASK(
+            AskRequest("hi", AskMode.GENERAL)
+        ),
     )
     assert event.timestamp == interaction.created_at
 
@@ -90,7 +93,9 @@ def test_creator_reads_interaction_user_display_name():
     interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
-        event_type=DiscordEvent.EventType.QUESTION("hi"),
+        event_type=DiscordEvent.EventType.ASK(
+            AskRequest("hi", AskMode.GENERAL)
+        ),
     )
     assert event.creator == "Codes"
 
@@ -99,7 +104,9 @@ def test_creator_id_reads_interaction_user_id():
     interaction = make_discord_interaction()
     event = DiscordEvent(
         interaction=interaction,
-        event_type=DiscordEvent.EventType.QUESTION("hi"),
+        event_type=DiscordEvent.EventType.ASK(
+            AskRequest("hi", AskMode.GENERAL)
+        ),
     )
     assert event.creator_id == 222
 
@@ -132,6 +139,8 @@ def test_explicit_channel_id_overrides_interaction_channel_id():
     event = DiscordEvent(
         interaction=interaction,
         channel_id=777,
-        event_type=DiscordEvent.EventType.QUESTION("hi"),
+        event_type=DiscordEvent.EventType.ASK(
+            AskRequest("hi", AskMode.GENERAL)
+        ),
     )
     assert event.channel_id == 777

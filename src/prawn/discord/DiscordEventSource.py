@@ -18,11 +18,9 @@ from .commands import (
     ask as _ask,
     remind as _remind,
     lfg as _lfg,
-    lol_query as _lol_query,
-    valorant_query as _valorant_query,
 )
 from .DiscordEvent import (
-    DiscordEvent, LFGReactionPayload,
+    AskMode, DiscordEvent, LFGReactionPayload,
 )
 
 logger = logging.getLogger(__name__)
@@ -59,11 +57,20 @@ class DiscordEventSource(AsyncIterable[DiscordEvent]):
         @self.__bot.tree.command(
                 name="ask", description="Ask the bot something"
             )
-        @app_commands.describe(question="What to ask")
+        @app_commands.describe(
+            question="What to ask",
+            mode="Select a topic to enable its specialized tools",
+        )
+        @app_commands.choices(mode=[
+            app_commands.Choice(name=mode.value, value=mode.value)
+            for mode in AskMode
+        ])
         async def ask(
-            interaction: discord.Interaction, question: str
+            interaction: discord.Interaction,
+            question: str,
+            mode: AskMode = AskMode.GENERAL,
         ) -> None:
-            await _ask(interaction, question, self.__event_queue)
+            await _ask(interaction, question, mode, self.__event_queue)
 
         @self.__bot.tree.command(
             name="schedule", description="Schedule an event"
@@ -142,36 +149,6 @@ class DiscordEventSource(AsyncIterable[DiscordEvent]):
                 interaction, game, players, note, wait_minutes, self.__event_queue
             )
 
-        @self.__bot.tree.command(
-            name="lol",
-            description=(
-                "Ask a general League of Legends question (builds, "
-                "matchups, etc.)"
-            ),
-        )
-        @app_commands.describe(
-            query="What to ask, e.g. 'best build for Ezreal into Zed'"
-        )
-        async def lol(
-            interaction: discord.Interaction, query: str
-        ) -> None:
-            await _lol_query(interaction, query, self.__event_queue)
-
-        @self.__bot.tree.command(
-            name="valorant",
-            description=(
-                "Ask a general Valorant question (agents, maps, "
-                "compositions, etc.)"
-            ),
-        )
-        @app_commands.describe(
-            query="What to ask, e.g. 'best agent comp for Bind'"
-        )
-        async def valorant(
-            interaction: discord.Interaction, query: str
-        ) -> None:
-            await _valorant_query(interaction, query, self.__event_queue)
-
         @self.__bot.event
         async def on_raw_reaction_add(
             payload: discord.RawReactionActionEvent
@@ -190,4 +167,3 @@ class DiscordEventSource(AsyncIterable[DiscordEvent]):
             )
             await self.__event_queue.put(event)
 
-    

@@ -30,18 +30,24 @@ class MCPToolMap:
         cls,
         clients: Clients,
         include: Filter | None = None,
+        argument_description_overrides: (
+            dict[str, dict[str, str]] | None
+        ) = None,
     ) -> "MCPToolMap":
         if isinstance(clients, MCPClient):
             clients = (clients,)
 
         allowed = MCPToolMap.__predicate(include)
+        overrides = argument_description_overrides or {}
 
         tools: list[MCPTool] = []
         for client in clients:
             try:
                 for tool in await client.list_tools():
                     if allowed(tool.name):
-                        tools.append(MCPTool(client, tool))
+                        tools.append(MCPTool(
+                            client, tool, overrides.get(tool.name)
+                        ))
             except Exception as e:
                 raise RuntimeError(
                     f"Failed to list tools from MCP client {client.name!r}"
