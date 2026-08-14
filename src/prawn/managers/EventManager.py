@@ -7,7 +7,7 @@ from typing import Callable, Hashable, AsyncIterable
 import asyncio
 import logging
 
-from prawn.protocols import AsyncPushable
+from prawn.protocols import AsyncPuttable
 from prawn.primitives import Responder, ScheduledEvent
 
 logger = logging.getLogger(__name__)
@@ -18,7 +18,7 @@ class EventManager[Event, Response]:
         self,
         responder: Responder[Event, Response],
         source: AsyncIterable[Event],
-        sink: AsyncPushable[Response],
+        sink: AsyncPuttable[Response],
         partition_key: Callable[[Event], Hashable],
     ):
         self.__responder = responder
@@ -51,7 +51,7 @@ class EventManager[Event, Response]:
             try:
                 result = await self.__responder.respond(event)
                 if result.response is not None:
-                    await self.__sink.push(result.response)
+                    await self.__sink.put(result.response)
                 for cancel_key in result.cancel:
                     self.__cancel_scheduled(cancel_key)
                 for scheduled in result.schedule:

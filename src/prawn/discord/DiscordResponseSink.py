@@ -8,7 +8,7 @@ import logging
 import discord
 from discord.ext import commands
 
-from prawn.protocols import AsyncPushable, AsyncPuttable
+from prawn.protocols import AsyncPuttable
 
 from .adapters import MessageableChannelFetcher
 from .commands import render_invite_text
@@ -40,7 +40,7 @@ def _chunk_message(text: str, limit: int = _MESSAGE_LIMIT) -> list[str]:
     return chunks
 
 
-class DiscordResponseSink(AsyncPushable[DiscordResponse]):
+class DiscordResponseSink(AsyncPuttable[DiscordResponse]):
     def __init__(
         self,
         bot: commands.Bot,
@@ -58,7 +58,7 @@ class DiscordResponseSink(AsyncPushable[DiscordResponse]):
         for chunk in _chunk_message(message):
             await interaction.followup.send(chunk)
 
-    async def push(self, item: DiscordResponse):
+    async def put(self, item: DiscordResponse) -> None:
         match item.type:
             case DiscordResponse.ResponseType(
                 kind=DiscordResponse.ResponseType.REPLY,

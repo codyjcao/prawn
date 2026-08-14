@@ -56,15 +56,14 @@ async def run_discord_bot(
                 tool.name for tool in valorant_tool_map.tools
             ])
 
-            bot = discord_client.bot
             responder = DiscordEventResponder(
                 language_model,
                 lol_tool_map,
                 valorant_tool_map,
-                bot,
+                discord_client.bot,
             )
-            source = DiscordEventSource(bot, event_queue)
-            sink = DiscordResponseSink(bot, event_queue)
+            source = DiscordEventSource(discord_client.bot, event_queue)
+            sink = DiscordResponseSink(discord_client.bot, event_queue)
 
             logger.info("Syncing command tree...")
             await discord_client.sync()
