@@ -202,11 +202,14 @@ iterations"
             input_items = self.__input_buffer
             last_token = self.__last_response_token
 
+            new_input_items: LanguageModel.Context
             # If the last response token is null, we're likely using an LLM
             # service that doesn't support referencing previous responses
             # so we must dump the entire context into the input
             if last_token is None:
-                input_items = self.__context + input_items
+                new_input_items = self.__context + input_items
+            else:
+                new_input_items = input_items
 
             structured_output = None
             async def structure_handler(structure: T):
@@ -215,7 +218,7 @@ iterations"
 
             response, token = await self.invoke(
                 self.__language_model,
-                input_items,
+                new_input_items,
                 last_token,
                 None,
                 json_schema,

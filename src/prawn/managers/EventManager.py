@@ -73,6 +73,11 @@ class EventManager[Event, Response]:
             await self.__enqueue(scheduled.event)
 
         task = asyncio.create_task(_deliver())
+
+        if self.__scheduled_tasks.get(scheduled.key) is not None:
+            # log overwrite
+            self.__cancel_scheduled(scheduled.key)
+        
         self.__scheduled_tasks[scheduled.key] = task
 
     def __cancel_scheduled(self, key: Hashable) -> None:
