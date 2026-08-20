@@ -12,8 +12,8 @@ from prawn.primitives import LanguageModel
 from prawn.managers import EventManager
 from prawn.tools.mcp import (
     create_league_tool_map, 
-    create_opgg_client,
     create_valorant_tool_map,
+    MCPClient,
 )
 
 from .DiscordClient import DiscordClient
@@ -29,6 +29,7 @@ logger = logging.getLogger(__name__)
 async def run_discord_bot(
     language_model: LanguageModel,
     bot_token: str,
+    opgg_client: MCPClient,
     event_queue: asyncio.Queue[DiscordEvent] | None = None,
     name: str = "Prawn",
     guild_id: int | None = None,
@@ -36,7 +37,6 @@ async def run_discord_bot(
 ) -> None:
     event_queue = event_queue or asyncio.Queue()
     intents = intents or discord.Intents.default()
-    opgg_client = create_opgg_client()
 
     logger.info("Connecting Discord client...")
     async with DiscordClient(

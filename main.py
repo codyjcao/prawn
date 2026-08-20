@@ -13,6 +13,7 @@ from prawn.primitives import (
     LanguageModelType
 )
 from prawn.discord import run_discord_bot
+from prawn.tools import create_opgg_client
 
 
 async def main() -> None:
@@ -26,10 +27,12 @@ async def main() -> None:
     language_model = ConcreteLanguageModelPrimitives(
         openai_api_key
     ).make_language_model(model_type=LanguageModelType.GPT_5_4)
+    opgg_client = create_opgg_client()
 
     await run_discord_bot(
         language_model=language_model,
         bot_token=bot_token,
+        opgg_client=opgg_client,
     )
 
 
