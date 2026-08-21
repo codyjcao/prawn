@@ -16,12 +16,7 @@ from prawn.sessions import LanguageModelSession
 from prawn.tools import MCPToolMap
 
 from prawn.discord.adapters import MessageableChannelFetcher
-from prawn.discord.commands import (
-    respond_to_ask_command,
-    respond_to_summarize_command,
-    respond_to_schedule_command,
-    respond_to_remind_command,
-)
+
 from prawn.discord.repositories import LFGTracker
 from prawn.discord.DiscordEvent import (
     AskMode, DiscordEvent, RemindDeliverPayload, LFGTimeoutPayload,
@@ -37,6 +32,7 @@ from prawn.discord.DiscordResponse import (
 )
 
 from .AskResponder import AskResponder
+from .SummarizeResponder import SummarizeResponder
 
 logger = logging.getLogger(__name__)
 
@@ -85,28 +81,13 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
                 payload=timeframe
             ):
                 channel = await self.__fetch_channel(channel_id)
-                if channel is None:
-                    return ResponderResult(
-                        response=DiscordResponse(
-                            interaction=interaction,
-                            response_type=DiscordResponse.ResponseType.REPLY(
-                                "Channel does not have message history."
-                            )
-                        )
-                    )
-
-                response = await respond_to_summarize_command(
+                assert interaction is not None
+                return await SummarizeResponder.respond(
+                    interaction=interaction,
                     channel=channel,
                     author=event.creator,
                     timeframe=timeframe,
                     session=self.__new_session()
-                )
-                return ResponderResult(
-                    response=DiscordResponse(
-                        interaction=interaction,
-                        response_type=DiscordResponse.ResponseType.\
-                            REPLY(response)
-                    )
                 )
             case event.EventType(
                 kind=event.EventType.ASK,
