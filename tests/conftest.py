@@ -8,8 +8,19 @@ from unittest.mock import AsyncMock, MagicMock
 
 import discord
 from discord.abc import Messageable
+from discord.ext import commands
 
 from prawn.primitives import LanguageModel
+
+
+def make_slash_command(builder, name: str, event_queue):
+    bot = commands.Bot(
+        command_prefix="", intents=discord.Intents.none()
+    )
+    builder.build(bot.tree, event_queue)
+    command = bot.tree.get_command(name)
+    assert command is not None
+    return command.callback
 
 
 @dataclass

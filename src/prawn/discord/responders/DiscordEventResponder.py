@@ -15,18 +15,18 @@ from prawn.primitives import (
 from prawn.sessions import LanguageModelSession
 from prawn.tools import MCPToolMap
 
-from .adapters import MessageableChannelFetcher
-from .commands import (
+from prawn.discord.adapters import MessageableChannelFetcher
+from prawn.discord.commands import (
     respond_to_ask_command,
     respond_to_summarize_command,
     respond_to_schedule_command,
     respond_to_remind_command,
 )
-from .LFGTracker import LFGTracker
-from .DiscordEvent import (
+from prawn.discord.repositories import LFGTracker
+from prawn.discord.DiscordEvent import (
     AskMode, DiscordEvent, RemindDeliverPayload, LFGTimeoutPayload,
 )
-from .DiscordResponse import (
+from prawn.discord.DiscordResponse import (
     DiscordResponse,
     ScheduleResponse,
     RemindAckResponse,
@@ -35,6 +35,8 @@ from .DiscordResponse import (
     LFGReadyResponse,
     LFGTimeoutResponse,
 )
+
+from .AskResponder import AskResponder
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +79,6 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
     ) -> ResponderResult[DiscordEvent, DiscordResponse]:
         interaction = event._backing_interaction
         channel_id = event.channel_id
-
         match event.type:
             case event.EventType(
                 kind=event.EventType.SUMMARIZE_TIMEFRAME,
@@ -115,22 +116,18 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
                 tool_map = {
                     AskMode.LEAGUE_OF_LEGENDS: self.__lol_tool_map,
                     AskMode.VALORANT: self.__valorant_tool_map,
-                }.get(request.mode)
-                response = await respond_to_ask_command(
+                }
+                assert interaction is not None
+                return await AskResponder.respond(
+                    interaction=interaction,
                     channel=channel,
                     author_id=event.creator_id,
                     author=event.creator,
                     request=request,
                     session=self.__new_session(),
-                    tool_map=tool_map,
+                    tool_dict=tool_map
                 )
-                return ResponderResult(
-                    response=DiscordResponse(
-                        interaction=interaction,
-                        response_type=DiscordResponse.ResponseType.\
-                            REPLY(response)
-                    )
-                )
+            
             case event.EventType(
                 kind=event.EventType.SCHEDULE,
                 payload=schedule_request,

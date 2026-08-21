@@ -23,7 +23,7 @@ class DiscordHistoricalMessageChannel(HistoryFetchable[DiscordMessage]):
         before: datetime | None = None,
         oldest_first: bool | None = True,
     ) -> AsyncIterator[DiscordMessage]:
-        async def _history():
+        async def history():
             async for message in self.__channel.history(
                 limit=limit,
                 before=before,
@@ -31,4 +31,4 @@ class DiscordHistoricalMessageChannel(HistoryFetchable[DiscordMessage]):
                 oldest_first=oldest_first,
             ):
                 yield DiscordMessage(message=message)
-        return _history()
+        return history()

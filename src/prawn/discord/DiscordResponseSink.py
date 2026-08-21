@@ -12,22 +12,16 @@ from prawn.protocols import AsyncPuttable
 
 from .adapters import MessageableChannelFetcher
 from .commands import render_invite_text
-
-from .DiscordEvent import (
-    DiscordEvent, ScheduleRequest, LFGPostedPayload,
-)
+from .DiscordEvent import DiscordEvent, LFGPostedPayload, ScheduleRequest
 from .DiscordResponse import DiscordResponse, ScheduleResponse
 
 logger = logging.getLogger(__name__)
 
-# Discord hard-caps a message's `content` at 2000 characters, regardless of
-# Nitro/boost status (that only affects what users can type client-side).
 _MESSAGE_LIMIT = 2000
 
 
 def _chunk_message(text: str, limit: int = _MESSAGE_LIMIT) -> list[str]:
-    """Split text into <=limit-character pieces, preferring to break on a
-    newline so formatting/code blocks don't get split mid-line."""
+    """Split text into Discord-sized pieces, preferring newline breaks."""
     chunks: list[str] = []
     remaining = text
     while len(remaining) > limit:
@@ -44,32 +38,24 @@ class DiscordResponseSink(AsyncPuttable[DiscordResponse]):
     def __init__(
         self,
         bot: commands.Bot,
-        event_queue: AsyncPuttable[DiscordEvent]
+        event_queue: AsyncPuttable[DiscordEvent],
     ):
         self.__bot = bot
         self.__event_queue = event_queue
         self.__channel_fetcher = MessageableChannelFetcher(bot)
 
-    async def __send_followup(
-        self,
-        interaction: discord.Interaction,
-        message: str
-    ) -> None:
-        for chunk in _chunk_message(message):
-            await interaction.followup.send(chunk)
-
     async def put(self, item: DiscordResponse) -> None:
         match item.type:
             case DiscordResponse.ResponseType(
                 kind=DiscordResponse.ResponseType.REPLY,
-                payload=reply
+                payload=reply,
             ):
                 interaction = item._backing_interaction
                 assert interaction is not None
                 await self.__send_followup(interaction, reply)
             case DiscordResponse.ResponseType(
                 kind=DiscordResponse.ResponseType.SCHEDULED,
-                payload=schedule_response
+                payload=schedule_response,
             ):
                 interaction = item._backing_interaction
                 assert interaction is not None
@@ -82,28 +68,26 @@ class DiscordResponseSink(AsyncPuttable[DiscordResponse]):
                 )
             case DiscordResponse.ResponseType(
                 kind=DiscordResponse.ResponseType.REMIND_ACK,
-                payload=ack
+                payload=ack,
             ):
                 interaction = item._backing_interaction
                 assert interaction is not None
-                remind_at = discord.utils.format_dt(
-                    ack.remind_at, style="f"
-                )
+                remind_at = discord.utils.format_dt(ack.remind_at, style="f")
                 await self.__send_followup(
                     interaction,
                     f"I'll remind you about \"{ack.message}\" at "
-                    f"{remind_at}."
+                    f"{remind_at}.",
                 )
             case DiscordResponse.ResponseType(
                 kind=DiscordResponse.ResponseType.REMIND_MESSAGE,
-                payload=deliver
+                payload=deliver,
             ):
                 await self.__send_to_channel(
                     deliver.channel_id, deliver.message
                 )
             case DiscordResponse.ResponseType(
                 kind=DiscordResponse.ResponseType.LFG_INVITE,
-                payload=invite
+                payload=invite,
             ):
                 interaction = item._backing_interaction
                 assert interaction is not None
@@ -134,25 +118,32 @@ class DiscordResponseSink(AsyncPuttable[DiscordResponse]):
                 )
             case DiscordResponse.ResponseType(
                 kind=DiscordResponse.ResponseType.LFG_READY,
-                payload=ready
+                payload=ready,
             ):
                 await self.__send_to_channel(ready.channel_id, ready.message)
             case DiscordResponse.ResponseType(
                 kind=DiscordResponse.ResponseType.LFG_TIMEOUT,
-                payload=timeout
+                payload=timeout,
             ):
                 await self.__send_to_channel(
                     timeout.channel_id, timeout.message
                 )
             case _:
                 logger.error(
-                    "send_item does not support outbound events of type %s",
+                    "put does not support responses of type %s",
                     item.type.name,
                 )
                 raise ValueError(
-                    f"send_item does not support outbound "
-                    f"events of type {item.type.name}"
+                    f"put does not support responses of type {item.type.name}"
                 )
+
+    async def __send_followup(
+        self,
+        interaction: discord.Interaction,
+        message: str,
+    ) -> None:
+        for chunk in _chunk_message(message):
+            await interaction.followup.send(chunk)
 
     async def __send_to_channel(self, channel_id: int, message: str) -> None:
         try:
@@ -166,14 +157,14 @@ class DiscordResponseSink(AsyncPuttable[DiscordResponse]):
 
     async def __push_scheduled_event(
         self,
-        response: ScheduleResponse
+        response: ScheduleResponse,
     ) -> discord.ScheduledEvent:
         guild = await self.__bot.fetch_guild(response.guild_id)
         output = response.output
         match response.location:
             case ScheduleRequest.Location(
                 kind=ScheduleRequest.Location.STAGE,
-                payload=channel
+                payload=channel,
             ):
                 return await guild.create_scheduled_event(
                     name=output.name,
@@ -186,7 +177,7 @@ class DiscordResponseSink(AsyncPuttable[DiscordResponse]):
                 )
             case ScheduleRequest.Location(
                 kind=ScheduleRequest.Location.VOICE,
-                payload=channel
+                payload=channel,
             ):
                 return await guild.create_scheduled_event(
                     name=output.name,
@@ -199,7 +190,7 @@ class DiscordResponseSink(AsyncPuttable[DiscordResponse]):
                 )
             case ScheduleRequest.Location(
                 kind=ScheduleRequest.Location.OTHER,
-                payload=event_location
+                payload=event_location,
             ):
                 return await guild.create_scheduled_event(
                     name=output.name,
@@ -211,4 +202,6 @@ class DiscordResponseSink(AsyncPuttable[DiscordResponse]):
                     privacy_level=discord.PrivacyLevel.guild_only,
                 )
             case _:
-                raise ValueError("Event not scheduled, unknown location type.")
+                raise ValueError(
+                    "Event not scheduled, unknown location type."
+                )

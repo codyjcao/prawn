@@ -16,7 +16,7 @@ from prawn.tools.mcp import (
     MCPClient,
 )
 
-from .DiscordClient import DiscordClient
+from .PrawnBot import PrawnBot
 from .DiscordEvent import DiscordEvent
 from .DiscordEventResponder import DiscordEventResponder
 from .DiscordEventSource import DiscordEventSource
@@ -38,47 +38,44 @@ async def run_discord_bot(
     event_queue = event_queue or asyncio.Queue()
     intents = intents or discord.Intents.default()
 
-    logger.info("Connecting Discord client...")
-    async with DiscordClient(
-        bot_token=bot_token, intents=intents, name=name, guild_id=guild_id
-    ) as discord_client:
-        logger.info("Discord client ready. Connecting OPGG MCP client...")
-        async with opgg_client as mcp_client:
-            logger.info("OPGG MCP client ready. Fetching LoL tool map...")
-            lol_tool_map = await create_league_tool_map(mcp_client)
-            logger.info("LoL tool map ready: %s", [
-                tool.name for tool in lol_tool_map.tools
-            ])
+    prawn_bot = PrawnBot(
+        token=bot_token,
+        intents=intents,
+        name=name,
+        guild_id=guild_id,
+    )
+    source = DiscordEventSource(prawn_bot.bot, event_queue)
+    sink = DiscordResponseSink(prawn_bot.bot, event_queue)
 
-            logger.info("Fetching Valorant tool map...")
-            valorant_tool_map = await create_valorant_tool_map(mcp_client)
-            logger.info("Valorant tool map ready: %s", [
-                tool.name for tool in valorant_tool_map.tools
-            ])
+    logger.info("Connecting OPGG MCP client...")
+    async with opgg_client as mcp_client:
+        logger.info("OPGG MCP client ready. Fetching LoL tool map...")
+        lol_tool_map = await create_league_tool_map(mcp_client)
+        logger.info("LoL tool map ready: %s", [
+            tool.name for tool in lol_tool_map.tools
+        ])
 
-            responder = DiscordEventResponder(
-                language_model,
-                lol_tool_map,
-                valorant_tool_map,
-                discord_client.bot,
-            )
-            source = DiscordEventSource(discord_client.bot, event_queue)
-            sink = DiscordResponseSink(discord_client.bot, event_queue)
+        logger.info("Fetching Valorant tool map...")
+        valorant_tool_map = await create_valorant_tool_map(mcp_client)
+        logger.info("Valorant tool map ready: %s", [
+            tool.name for tool in valorant_tool_map.tools
+        ])
 
-            logger.info("Syncing command tree...")
-            await discord_client.sync()
-            logger.info("Command tree synced.")
-            
-            event_manager = EventManager[DiscordEvent, DiscordResponse](
-                responder=responder,
-                source=source,
-                sink=sink,
-                partition_key=lambda event: event.channel_id,
-            )
+        responder = DiscordEventResponder(
+            language_model,
+            lol_tool_map,
+            valorant_tool_map,
+            prawn_bot.bot,
+        )
+        event_manager = EventManager[DiscordEvent, DiscordResponse](
+            responder=responder,
+            source=source,
+            sink=sink,
+            partition_key=lambda event: event.channel_id,
+        )
 
+        async with prawn_bot:
             try:
                 await event_manager.run_events()
-            except Exception as e:
-                raise e
             finally:
                 await event_manager.stop()
