@@ -3,9 +3,9 @@
 
 __all__ = ("AskResponder",)
 
+from collections.abc import Mapping
 from typing import Any
 
-import discord
 from discord.abc import Messageable
 
 from prawn.primitives import LanguageModel, ResponderResult
@@ -19,6 +19,8 @@ from prawn.discord.DiscordEvent import (
 from prawn.discord.adapters import DiscordHistoricalMessageChannel
 from prawn.discord.DiscordResponse import DiscordResponse
 
+from .DiscordInvocation import DiscordInvocation
+
 
 class AskResponder:
     MODE_PROMPTS = {
@@ -31,19 +33,19 @@ class AskResponder:
         ),
     }
 
-    @staticmethod
+    def __init__(self, tool_maps: Mapping[AskMode, MCPToolMap]):
+        self.__tool_maps = tool_maps
+
     async def respond(
-        interaction: discord.Interaction,
-        channel: Messageable | None,
-        author_id: int,
-        author: str,
+        self,
+        invocation: DiscordInvocation,
         request: AskRequest,
+        channel: Messageable | None,
         session: LanguageModelSession,
-        tool_dict: dict[AskMode, MCPToolMap],
     ) -> ResponderResult[DiscordEvent, DiscordResponse]:
         mode = request.mode
 
-        tool_map = tool_dict.get(mode)
+        tool_map = self.__tool_maps.get(mode)
         prompt = AskResponder.MODE_PROMPTS.get(mode)
         if prompt is not None:
             await session.input(
@@ -51,7 +53,10 @@ class AskResponder:
                 role=LanguageModel.ContextItem.Role.SYSTEM,
             )
 
-        query_message = f"[{author} ({author_id})] {request.question}"
+        query_message = (
+            f"[{invocation.author_name} ({invocation.author_id})] "
+            f"{request.question}"
+        )
 
         tools: list[LanguageModel.Tool] = []
         game_tool_names: frozenset[str] = frozenset()
@@ -91,7 +96,7 @@ class AskResponder:
 
         return ResponderResult(
             response=DiscordResponse(
-                interaction=interaction,
+                interaction=invocation.interaction,
                 response_type=DiscordResponse.ResponseType.REPLY(response)
             )
         )

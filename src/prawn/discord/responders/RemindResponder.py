@@ -6,8 +6,6 @@ __all__ = ("RemindResponder",)
 import uuid
 from datetime import datetime, timezone
 
-import discord
-
 from prawn.primitives import ResponderResult, ScheduledEvent
 from prawn.sessions import LanguageModelSession
 
@@ -23,20 +21,19 @@ from prawn.discord.DiscordResponse import (
     RemindMessageResponse,
 )
 
+from .DiscordInvocation import DiscordInvocation
+
 
 class RemindResponder:
     @staticmethod
     async def respond(
-        interaction: discord.Interaction,
-        channel_id: int,
+        invocation: DiscordInvocation,
         request: RemindRequest,
-        author: str,
-        created_at: datetime,
         session: LanguageModelSession,
     ) -> ResponderResult[DiscordEvent, DiscordResponse]:
         await session.input(
-            f"[{author}] Resolve this into a reminder. The current time is "
-            f"{created_at.isoformat()}. "
+            f"[{invocation.author_name}] Resolve this into a reminder. The "
+            f"current time is {invocation.created_at.isoformat()}. "
             f"Message: {request.message}. "
             f"Timer: {request.timer or '(none given)'}. "
             f"Time: {request.time or '(none given)'}. "
@@ -52,7 +49,7 @@ class RemindResponder:
 
         return ResponderResult(
             response=DiscordResponse(
-                interaction=interaction,
+                interaction=invocation.interaction,
                 response_type=DiscordResponse.ResponseType.REMIND_ACK(
                     RemindAckResponse(output.message, output.remind_at)
                 ),
@@ -61,9 +58,11 @@ class RemindResponder:
                 ScheduledEvent(
                     key=uuid.uuid4(),
                     event=DiscordEvent(
-                        channel_id=channel_id,
+                        channel_id=invocation.channel_id,
                         event_type=DiscordEvent.EventType.REMIND_DELIVER(
-                            RemindDeliverPayload(channel_id, output.message)
+                            RemindDeliverPayload(
+                                invocation.channel_id, output.message
+                            )
                         ),
                     ),
                     delay=delay,

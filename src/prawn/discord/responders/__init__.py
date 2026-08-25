@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 from .AskResponder import *
+from .DiscordInvocation import *
 from .LFGResponder import *
 from .RemindResponder import *
 from .ScheduleResponder import *

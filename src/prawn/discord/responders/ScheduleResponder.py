@@ -4,9 +4,6 @@
 __all__ = ("ScheduleResponder",)
 
 import logging
-from datetime import datetime
-
-import discord
 
 from prawn.primitives import ResponderResult
 from prawn.sessions import LanguageModelSession
@@ -18,6 +15,8 @@ from prawn.discord.DiscordResponse import (
     ScheduleResponse
 )
 
+from .DiscordInvocation import DiscordInvocation
+
 logger = logging.getLogger(__name__)
 
 
@@ -25,18 +24,16 @@ class ScheduleResponder:
 
     @staticmethod
     async def respond(
-        interaction: discord.Interaction,
+        invocation: DiscordInvocation,
         request: ScheduleRequest,
-        author: str,
-        created_at: datetime,
         session: LanguageModelSession
     ) -> ResponderResult[DiscordEvent, DiscordResponse]:
-        if interaction.guild_id is None:
+        if invocation.guild_id is None:
             return ResponderResult()
 
         await session.input(
-            f"[{author}] Translate this into a scheduled event. The current "
-            f"time is {created_at.isoformat()}. "
+            f"[{invocation.author_name}] Translate this into a scheduled "
+            f"event. The current time is {invocation.created_at.isoformat()}. "
             f"What: {request.what}. When: {request.when}. "
             f"Description: {request.description or '(none given)'}. "
             "Resolve `when` (which may be relative, e.g. 'next friday at 8pm' "
@@ -47,14 +44,14 @@ class ScheduleResponder:
         output = await session.output(ScheduledEventOutput)
 
         response = ScheduleResponse(
-            guild_id=interaction.guild_id,
+            guild_id=invocation.guild_id,
             location=request.location,
             output=output
         )
 
         return ResponderResult(
             response=DiscordResponse(
-                interaction=interaction,
+                interaction=invocation.interaction,
                 response_type=DiscordResponse.ResponseType.SCHEDULED(response)
             )
         )

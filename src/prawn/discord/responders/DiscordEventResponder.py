@@ -21,6 +21,7 @@ from prawn.discord.DiscordEvent import AskMode, DiscordEvent
 from prawn.discord.DiscordResponse import DiscordResponse
 
 from .AskResponder import AskResponder
+from .DiscordInvocation import DiscordInvocation
 from .LFGResponder import (
     DEFAULT_LFG_TIMEOUT_DURATION,
     MAX_LFG_TIMEOUT_DURATION,
@@ -43,9 +44,11 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
     ):
         self.__language_model = language_model
         self.__channel_fetcher = MessageableChannelFetcher(bot)
+        self.__ask_responder = AskResponder({
+            AskMode.LEAGUE_OF_LEGENDS: lol_tool_map,
+            AskMode.VALORANT: valorant_tool_map,
+        })
         self.__lfg_responder = LFGResponder()
-        self.__lol_tool_map = lol_tool_map
-        self.__valorant_tool_map = valorant_tool_map
 
     async def __fetch_channel(self, channel_id: int) -> Messageable | None:
         try:
@@ -63,10 +66,13 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
             context=[system_context_item],
         )
 
+    @staticmethod
+    def __invocation(event: DiscordEvent) -> DiscordInvocation:
+        return DiscordInvocation.from_event(event)
+
     async def respond(
         self, event: DiscordEvent
     ) -> ResponderResult[DiscordEvent, DiscordResponse]:
-        interaction = event._backing_interaction
         channel_id = event.channel_id
         match event.type:
             case event.EventType(
@@ -74,12 +80,10 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
                 payload=timeframe
             ):
                 channel = await self.__fetch_channel(channel_id)
-                assert interaction is not None
                 return await SummarizeResponder.respond(
-                    interaction=interaction,
-                    channel=channel,
-                    author=event.creator,
+                    invocation=self.__invocation(event),
                     timeframe=timeframe,
+                    channel=channel,
                     session=self.__new_session()
                 )
             case event.EventType(
@@ -87,47 +91,28 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
                 payload=request,
             ):
                 channel = await self.__fetch_channel(channel_id)
-                tool_map = {
-                    AskMode.LEAGUE_OF_LEGENDS: self.__lol_tool_map,
-                    AskMode.VALORANT: self.__valorant_tool_map,
-                }
-                assert interaction is not None
-                return await AskResponder.respond(
-                    interaction=interaction,
-                    channel=channel,
-                    author_id=event.creator_id,
-                    author=event.creator,
+                return await self.__ask_responder.respond(
+                    invocation=self.__invocation(event),
                     request=request,
+                    channel=channel,
                     session=self.__new_session(),
-                    tool_dict=tool_map
                 )
             case event.EventType(
                 kind=event.EventType.SCHEDULE,
                 payload=schedule_request,
             ):
-                if interaction is None:
-                    raise ValueError("Null interaction")
-
                 return await ScheduleResponder.respond(
-                    interaction=interaction,
+                    invocation=self.__invocation(event),
                     request=schedule_request,
-                    author=event.creator,
-                    created_at=event.timestamp,
                     session=self.__new_session()
                 )
             case event.EventType(
                 kind=event.EventType.REMIND,
                 payload=remind_request,
             ):
-                if interaction is None:
-                    raise ValueError("Null interaction")
-
                 return await RemindResponder.respond(
-                    interaction=interaction,
-                    channel_id=channel_id,
+                    invocation=self.__invocation(event),
                     request=remind_request,
-                    author=event.creator,
-                    created_at=event.timestamp,
                     session=self.__new_session(),
                 )
             case event.EventType(
@@ -139,11 +124,8 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
                 kind=event.EventType.LFG,
                 payload=lfg_request,
             ):
-                if interaction is None:
-                    raise ValueError("Null interaction")
-
                 return await self.__lfg_responder.respond(
-                    interaction, lfg_request
+                    self.__invocation(event), lfg_request
                 )
             case event.EventType(
                 kind=event.EventType.LFG_POSTED,

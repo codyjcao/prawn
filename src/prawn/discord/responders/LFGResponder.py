@@ -9,8 +9,6 @@ __all__ = (
 
 from datetime import timedelta
 
-import discord
-
 from prawn.primitives import ResponderResult, ScheduledEvent
 
 from prawn.discord.DiscordEvent import (
@@ -28,6 +26,8 @@ from prawn.discord.DiscordResponse import (
 )
 from prawn.discord.repositories import LFGTracker
 
+from .DiscordInvocation import DiscordInvocation
+
 DEFAULT_LFG_TIMEOUT_DURATION = timedelta(minutes=30)
 MAX_LFG_TIMEOUT_DURATION = timedelta(minutes=90)
 
@@ -38,12 +38,12 @@ class LFGResponder:
 
     async def respond(
         self,
-        interaction: discord.Interaction,
+        invocation: DiscordInvocation,
         request: LFGRequest,
     ) -> ResponderResult[DiscordEvent, DiscordResponse]:
         return ResponderResult(
             response=DiscordResponse(
-                interaction=interaction,
+                interaction=invocation.interaction,
                 response_type=DiscordResponse.ResponseType.LFG_INVITE(
                     LFGInviteResponse(
                         request.game,

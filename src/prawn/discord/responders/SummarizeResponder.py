@@ -2,7 +2,6 @@
 # -*- coding: utf-8 -*-
 
 from discord.abc import Messageable
-import discord
 
 from prawn.sessions import LanguageModelSession
 from prawn.tools import FetchMessageHistoryTool
@@ -11,27 +10,28 @@ from prawn.primitives import ResponderResult
 from prawn.discord.DiscordResponse import DiscordResponse
 from prawn.discord.DiscordEvent import DiscordEvent
 
+from .DiscordInvocation import DiscordInvocation
+
 
 class SummarizeResponder:
     @staticmethod
     async def respond(
-        interaction: discord.Interaction,
-        channel: Messageable | None,
-        author: str,
+        invocation: DiscordInvocation,
         timeframe: str | None,
+        channel: Messageable | None,
         session: LanguageModelSession,
     ) -> ResponderResult[DiscordEvent, DiscordResponse]:
         if channel is None:
             return ResponderResult(
                 response=DiscordResponse(
-                    interaction=interaction,
+                    interaction=invocation.interaction,
                     response_type=DiscordResponse.ResponseType.REPLY(
                         "Channel does not have message history."
                     )
                 )
             )
 
-        speaker = author or "`NO AUTHOR`"
+        speaker = invocation.author_name or "`NO AUTHOR`"
 
         history_tool = FetchMessageHistoryTool(
             channel=DiscordHistoricalMessageChannel(channel)
@@ -54,7 +54,7 @@ class SummarizeResponder:
 
         return ResponderResult(
             response=DiscordResponse(
-                interaction=interaction,
+                interaction=invocation.interaction,
                 response_type=DiscordResponse.ResponseType.\
                     REPLY(response_text)
             )
