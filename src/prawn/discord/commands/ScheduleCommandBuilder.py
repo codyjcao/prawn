@@ -1,18 +1,14 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-__all__ = ("ScheduleCommandBuilder", "respond_to_schedule_command")
-
-from datetime import datetime
+__all__ = ("ScheduleCommandBuilder",)
 
 import discord
 from discord import app_commands
 from discord.app_commands import CommandTree
 
 from prawn.protocols import AsyncPuttable
-from prawn.sessions import LanguageModelSession
 from prawn.discord.DiscordEvent import DiscordEvent, ScheduleRequest
-from prawn.discord.DiscordResponse import ScheduledEventOutput
 
 from .AbstractCommandBuilder import AbstractCommandBuilder
 
@@ -81,22 +77,3 @@ class ScheduleCommandBuilder(AbstractCommandBuilder[DiscordEvent]):
                 )
             )
             await event_queue.put(event)
-
-
-async def respond_to_schedule_command(
-    request: ScheduleRequest,
-    author: str,
-    created_at: datetime,
-    session: LanguageModelSession,
-) -> ScheduledEventOutput:
-    await session.input(
-        f"[{author}] Translate this into a scheduled event. The current "
-        f"time is {created_at.isoformat()}. "
-        f"What: {request.what}. When: {request.when}. "
-        f"Description: {request.description or '(none given)'}. "
-        "Resolve `when` (which may be relative, e.g. 'next friday at 8pm' "
-        "or 'in 2 hours') into an absolute start_time using the current "
-        "time above as the reference point. Estimate a reasonable "
-        "duration_minutes if none is implied or given (default to 60)."
-    )
-    return await session.output(ScheduledEventOutput)

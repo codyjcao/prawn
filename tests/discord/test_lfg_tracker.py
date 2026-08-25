@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from prawn.discord.LFGTracker import LFGTracker
+from prawn.discord.repositories import LFGTracker
 
 
 def make_tracker_with_post(

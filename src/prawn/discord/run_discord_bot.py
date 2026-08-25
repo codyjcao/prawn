@@ -18,7 +18,7 @@ from prawn.tools.mcp import (
 
 from .PrawnBot import PrawnBot
 from .DiscordEvent import DiscordEvent
-from .DiscordEventResponder import DiscordEventResponder
+from .responders import DiscordEventResponder
 from .DiscordEventSource import DiscordEventSource
 from .DiscordResponse import DiscordResponse
 from .DiscordResponseSink import DiscordResponseSink

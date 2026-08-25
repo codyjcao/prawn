@@ -2,7 +2,6 @@
 # -*- coding: utf-8 -*-
 
 import asyncio
-from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
 
 import discord
@@ -10,51 +9,15 @@ import discord
 from prawn.discord.DiscordEvent import DiscordEvent, ScheduleRequest
 from prawn.discord.commands.ScheduleCommandBuilder import (
     ScheduleCommandBuilder,
-    respond_to_schedule_command,
 )
-from prawn.sessions import LanguageModelSession
 from tests.conftest import (
-    StructuredStubLanguageModel,
     make_discord_interaction,
     make_slash_command,
 )
 
-DRAFT = {
-    "name": "Movie Night",
-    "description": "Watching movies",
-    "start_time": "2026-01-02T20:00:00+00:00",
-    "duration_minutes": 90,
-}
-CREATED_AT = datetime(2026, 1, 1, tzinfo=timezone.utc)
-
-
-def _session() -> LanguageModelSession:
-    return LanguageModelSession(StructuredStubLanguageModel(DRAFT))
-
 
 def make_schedule_command(queue):
     return make_slash_command(ScheduleCommandBuilder, "schedule", queue)
-
-
-async def test_respond_to_schedule_command_resolves_output():
-    request = ScheduleRequest(
-        "movie night", "next friday at 8pm",
-        ScheduleRequest.Location.OTHER("the treehouse"), None,
-    )
-
-    output = await respond_to_schedule_command(
-        request=request,
-        author="Codes",
-        created_at=CREATED_AT,
-        session=_session(),
-    )
-
-    assert output.name == "Movie Night"
-    assert output.description == "Watching movies"
-    assert output.start_time == datetime(
-        2026, 1, 2, 20, 0, 0, tzinfo=timezone.utc
-    )
-    assert output.end_time == output.start_time + timedelta(minutes=90)
 
 
 async def test_schedule_entry_rejects_neither_channel_nor_location():

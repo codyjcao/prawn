@@ -4,43 +4,33 @@
 __all__ = ("DiscordEventResponder",)
 
 import logging
-import uuid
-from datetime import datetime, timedelta, timezone
 
 import discord
 from discord.ext import commands
 from discord.abc import Messageable
 
 from prawn.primitives import (
-    LanguageModel, Responder, ResponderResult, ScheduledEvent
+    LanguageModel, Responder, ResponderResult
 )
 from prawn.sessions import LanguageModelSession
 from prawn.tools import MCPToolMap
 
 from prawn.discord.adapters import MessageableChannelFetcher
 
-from prawn.discord.repositories import LFGTracker
-from prawn.discord.DiscordEvent import (
-    AskMode, DiscordEvent, RemindDeliverPayload, LFGTimeoutPayload,
-)
-from prawn.discord.DiscordResponse import (
-    DiscordResponse,
-    ScheduleResponse,
-    RemindAckResponse,
-    RemindMessageResponse,
-    LFGInviteResponse,
-    LFGReadyResponse,
-    LFGTimeoutResponse,
-)
+from prawn.discord.DiscordEvent import AskMode, DiscordEvent
+from prawn.discord.DiscordResponse import DiscordResponse
 
 from .AskResponder import AskResponder
-from .SummarizeResponder import SummarizeResponder
+from .LFGResponder import (
+    DEFAULT_LFG_TIMEOUT_DURATION,
+    MAX_LFG_TIMEOUT_DURATION,
+    LFGResponder,
+)
+from .RemindResponder import RemindResponder
 from .ScheduleResponder import ScheduleResponder
+from .SummarizeResponder import SummarizeResponder
 
 logger = logging.getLogger(__name__)
-
-DEFAULT_LFG_TIMEOUT_DURATION = timedelta(minutes=30)
-MAX_LFG_TIMEOUT_DURATION = timedelta(minutes=90)
 
 
 class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
@@ -53,7 +43,7 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
     ):
         self.__language_model = language_model
         self.__channel_fetcher = MessageableChannelFetcher(bot)
-        self.__lfg_tracker = LFGTracker()
+        self.__lfg_responder = LFGResponder()
         self.__lol_tool_map = lol_tool_map
         self.__valorant_tool_map = valorant_tool_map
 
@@ -111,7 +101,6 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
                     session=self.__new_session(),
                     tool_dict=tool_map
                 )
-            
             case event.EventType(
                 kind=event.EventType.SCHEDULE,
                 payload=schedule_request,
@@ -130,150 +119,47 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
                 kind=event.EventType.REMIND,
                 payload=remind_request,
             ):
-                output = await respond_to_remind_command(
+                if interaction is None:
+                    raise ValueError("Null interaction")
+
+                return await RemindResponder.respond(
+                    interaction=interaction,
+                    channel_id=channel_id,
                     request=remind_request,
                     author=event.creator,
                     created_at=event.timestamp,
                     session=self.__new_session(),
                 )
-
-                delay = output.remind_at - datetime.now(timezone.utc)
-                return ResponderResult(
-                    response=DiscordResponse(
-                        interaction=interaction,
-                        response_type=DiscordResponse.ResponseType.REMIND_ACK(
-                            RemindAckResponse(
-                                output.message, output.remind_at
-                            )
-                        )
-                    ),
-                    schedule=(
-                        ScheduledEvent(
-                            key=uuid.uuid4(),
-                            event=DiscordEvent(
-                                channel_id=channel_id,
-                                event_type=(
-                                    DiscordEvent.EventType.REMIND_DELIVER(
-                                        RemindDeliverPayload(
-                                            channel_id, output.message
-                                        )
-                                    )
-                                ),
-                            ),
-                            delay=delay,
-                        ),
-                    ),
-                )
             case event.EventType(
                 kind=event.EventType.REMIND_DELIVER,
                 payload=deliver,
             ):
-                return ResponderResult(
-                    response=DiscordResponse(
-                        response_type=DiscordResponse.ResponseType.\
-                            REMIND_MESSAGE(
-                            RemindMessageResponse(
-                                deliver.channel_id, deliver.message
-                            )
-                        )
-                    )
-                )
+                return await RemindResponder.deliver(deliver)
             case event.EventType(
                 kind=event.EventType.LFG,
                 payload=lfg_request,
             ):
-                return ResponderResult(
-                    response=DiscordResponse(
-                        interaction=interaction,
-                        response_type=DiscordResponse.ResponseType.LFG_INVITE(
-                            LFGInviteResponse(
-                                lfg_request.game,
-                                lfg_request.players,
-                                lfg_request.note,
-                                lfg_request.wait_minutes,
-                            )
-                        )
-                    )
+                if interaction is None:
+                    raise ValueError("Null interaction")
+
+                return await self.__lfg_responder.respond(
+                    interaction, lfg_request
                 )
             case event.EventType(
                 kind=event.EventType.LFG_POSTED,
                 payload=posted,
             ):
-                self.__lfg_tracker.create(
-                    message_id=posted.message_id,
-                    game=posted.game,
-                    players=posted.players,
-                    note=posted.note,
-                    channel_id=channel_id,
-                )
-                requested_duration = (
-                    timedelta(minutes=posted.wait_minutes)
-                    if posted.wait_minutes is not None
-                    else DEFAULT_LFG_TIMEOUT_DURATION
-                )
-                return ResponderResult(
-                    schedule=(
-                        ScheduledEvent(
-                            key=posted.message_id,
-                            event=DiscordEvent(
-                                channel_id=channel_id,
-                                event_type=(
-                                    DiscordEvent.EventType.LFG_TIMEOUT(
-                                        LFGTimeoutPayload(posted.message_id)
-                                    )
-                                ),
-                            ),
-                            delay=min(
-                                requested_duration, MAX_LFG_TIMEOUT_DURATION
-                            ),
-                        ),
-                    )
-                )
+                return await self.__lfg_responder.posted(channel_id, posted)
             case event.EventType(
                 kind=event.EventType.LFG_REACTION,
                 payload=reaction,
             ):
-                party = self.__lfg_tracker.react(
-                    reaction.message_id, reaction.user_id
-                )
-                if party is None:
-                    return ResponderResult()
-
-                mentions = " ".join(
-                    f"<@{user_id}>" for user_id in party.participants
-                )
-                message = f"Party's ready for **{party.game}**: {mentions}"
-                return ResponderResult(
-                    response=DiscordResponse(
-                        response_type=DiscordResponse.ResponseType.LFG_READY(
-                            LFGReadyResponse(party.channel_id, message)
-                        )
-                    ),
-                    cancel=(reaction.message_id,),
-                )
+                return await self.__lfg_responder.react(reaction)
             case event.EventType(
                 kind=event.EventType.LFG_TIMEOUT,
                 payload=timeout,
             ):
-                party = self.__lfg_tracker.expire(timeout.message_id)
-                if party is None:
-                    return ResponderResult()
-
-                mentions = " ".join(
-                    f"<@{user_id}>" for user_id in party.participants
-                )
-                return ResponderResult(
-                    response=DiscordResponse(
-                        response_type=DiscordResponse.ResponseType.\
-                            LFG_TIMEOUT(
-                                LFGTimeoutResponse(
-                                    party.channel_id,
-                                    f"Sorry {mentions}, "
-                                    f"everyone else is dead"
-                                )
-                        )
-                    )
-                )
+                return await self.__lfg_responder.timeout(timeout)
             case _:
                 logger.warning(
                     "No handler for event type %r on channel %s",

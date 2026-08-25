@@ -18,7 +18,7 @@ from prawn.discord.DiscordEvent import (
     ScheduleRequest,
 )
 from prawn.discord.DiscordResponse import DiscordResponse, LFGInviteResponse
-from prawn.discord.DiscordEventResponder import (
+from prawn.discord.responders.DiscordEventResponder import (
     DiscordEventResponder,
     DEFAULT_LFG_TIMEOUT_DURATION,
     MAX_LFG_TIMEOUT_DURATION,
