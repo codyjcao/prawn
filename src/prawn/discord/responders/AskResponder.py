@@ -14,6 +14,7 @@ from prawn.tools import MCPToolMap, FetchMessageHistoryTool
 from prawn.discord.DiscordEvent import (
     AskRequest, 
     AskMode,
+    DiscordEvent
 )
 from prawn.discord.adapters import DiscordHistoricalMessageChannel
 from prawn.discord.DiscordResponse import DiscordResponse
@@ -39,7 +40,7 @@ class AskResponder:
         request: AskRequest,
         session: LanguageModelSession,
         tool_dict: dict[AskMode, MCPToolMap],
-    ) -> ResponderResult:
+    ) -> ResponderResult[DiscordEvent, DiscordResponse]:
         mode = request.mode
 
         tool_map = tool_dict.get(mode)

@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+__all__ = ("DiscordEventResponder",)
+
 import logging
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -33,6 +35,7 @@ from prawn.discord.DiscordResponse import (
 
 from .AskResponder import AskResponder
 from .SummarizeResponder import SummarizeResponder
+from .ScheduleResponder import ScheduleResponder
 
 logger = logging.getLogger(__name__)
 
@@ -113,33 +116,15 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
                 kind=event.EventType.SCHEDULE,
                 payload=schedule_request,
             ):
-                guild_id = interaction.guild_id if interaction else None
-                if guild_id is None:
-                    logger.warning(
-                        "SCHEDULE request from %s has no guild_id; "
-                        "dropping",
-                        event.creator,
-                    )
-                    return ResponderResult()
+                if interaction is None:
+                    raise ValueError("Null interaction")
 
-                output = await respond_to_schedule_command(
+                return await ScheduleResponder.respond(
+                    interaction=interaction,
                     request=schedule_request,
                     author=event.creator,
                     created_at=event.timestamp,
-                    session=self.__new_session(),
-                )
-
-                response = ScheduleResponse(
-                    guild_id=guild_id,
-                    location=schedule_request.location,
-                    output=output,
-                )
-                return ResponderResult(
-                    response=DiscordResponse(
-                        interaction=interaction,
-                        response_type=DiscordResponse.ResponseType.\
-                            SCHEDULED(response)
-                    )
+                    session=self.__new_session()
                 )
             case event.EventType(
                 kind=event.EventType.REMIND,
