@@ -228,7 +228,7 @@ def make_discord_channel(messages: list) -> MagicMock:
 
 def make_discord_bot(channel=_UNSET) -> MagicMock:
     """A discord.ext.commands.Bot-shaped fake, injected into
-    DiscordEventResponder so it can fetch_channel/fetch_guild as needed
+    DiscordEventRouter so it can fetch_channel/fetch_guild as needed
     instead of holding onto live objects."""
     bot = MagicMock()
     resolved_channel = make_discord_channel([]) if channel is _UNSET else channel

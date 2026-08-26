@@ -6,14 +6,14 @@ __all__ = ("RemindResponder",)
 import uuid
 from datetime import datetime, timezone
 
-from prawn.primitives import ResponderResult, ScheduledEvent
-from prawn.sessions import LanguageModelSession
+from prawn.primitives import Responder, ResponderResult, ScheduledEvent
 
 from prawn.discord.DiscordEvent import (
     DiscordEvent,
     RemindDeliverPayload,
     RemindRequest,
 )
+from prawn.discord.DiscordSessionFactory import DiscordSessionFactory
 from prawn.discord.DiscordResponse import (
     DiscordResponse,
     RemindAckResponse,
@@ -24,13 +24,34 @@ from prawn.discord.DiscordResponse import (
 from .DiscordInvocation import DiscordInvocation
 
 
-class RemindResponder:
-    @staticmethod
+class RemindResponder(Responder[DiscordEvent, DiscordResponse]):
+    def __init__(self, session_factory: DiscordSessionFactory):
+        self.__session_factory = session_factory
+
     async def respond(
-        invocation: DiscordInvocation,
-        request: RemindRequest,
-        session: LanguageModelSession,
+        self, event: DiscordEvent
     ) -> ResponderResult[DiscordEvent, DiscordResponse]:
+        match event.type:
+            case event.EventType(
+                kind=event.EventType.REMIND,
+                payload=request,
+            ):
+                return await self.__create(event, request)
+            case event.EventType(
+                kind=event.EventType.REMIND_DELIVER,
+                payload=payload,
+            ):
+                return self.__deliver(payload)
+            case _:
+                raise ValueError(
+                    "RemindResponder received a non-REMIND event"
+                )
+
+    async def __create(
+        self, event: DiscordEvent, request: RemindRequest
+    ) -> ResponderResult[DiscordEvent, DiscordResponse]:
+        invocation = DiscordInvocation.from_event(event)
+        session = self.__session_factory()
         await session.input(
             f"[{invocation.author_name}] Resolve this into a reminder. The "
             f"current time is {invocation.created_at.isoformat()}. "
@@ -71,7 +92,7 @@ class RemindResponder:
         )
 
     @staticmethod
-    async def deliver(
+    def __deliver(
         payload: RemindDeliverPayload,
     ) -> ResponderResult[DiscordEvent, DiscordResponse]:
         return ResponderResult(

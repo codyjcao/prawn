@@ -18,7 +18,7 @@ from prawn.tools.mcp import (
 
 from .PrawnBot import PrawnBot
 from .DiscordEvent import DiscordEvent
-from .responders import DiscordEventResponder
+from .DiscordEventRouter import DiscordEventRouter
 from .DiscordEventSource import DiscordEventSource
 from .DiscordResponse import DiscordResponse
 from .DiscordResponseSink import DiscordResponseSink
@@ -61,7 +61,7 @@ async def run_discord_bot(
             tool.name for tool in valorant_tool_map.tools
         ])
 
-        responder = DiscordEventResponder(
+        responder = DiscordEventRouter(
             language_model,
             lol_tool_map,
             valorant_tool_map,

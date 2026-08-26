@@ -6,23 +6,26 @@ __all__ = ("AskResponder",)
 from collections.abc import Mapping
 from typing import Any
 
+import discord
 from discord.abc import Messageable
 
-from prawn.primitives import LanguageModel, ResponderResult
-from prawn.sessions import LanguageModelSession
+from prawn.primitives import LanguageModel, Responder, ResponderResult
 from prawn.tools import MCPToolMap, FetchMessageHistoryTool
 from prawn.discord.DiscordEvent import (
-    AskRequest, 
     AskMode,
     DiscordEvent
 )
-from prawn.discord.adapters import DiscordHistoricalMessageChannel
+from prawn.discord.adapters import (
+    DiscordHistoricalMessageChannel,
+    MessageableChannelFetcher,
+)
+from prawn.discord.DiscordSessionFactory import DiscordSessionFactory
 from prawn.discord.DiscordResponse import DiscordResponse
 
 from .DiscordInvocation import DiscordInvocation
 
 
-class AskResponder:
+class AskResponder(Responder[DiscordEvent, DiscordResponse]):
     MODE_PROMPTS = {
         AskMode.LEAGUE_OF_LEGENDS: (
             "Utilize the tools provided to assist with League of Legends "
@@ -33,16 +36,31 @@ class AskResponder:
         ),
     }
 
-    def __init__(self, tool_maps: Mapping[AskMode, MCPToolMap]):
+    def __init__(
+        self,
+        session_factory: DiscordSessionFactory,
+        channel_fetcher: MessageableChannelFetcher,
+        tool_maps: Mapping[AskMode, MCPToolMap],
+    ):
+        self.__session_factory = session_factory
+        self.__channel_fetcher = channel_fetcher
         self.__tool_maps = tool_maps
 
     async def respond(
-        self,
-        invocation: DiscordInvocation,
-        request: AskRequest,
-        channel: Messageable | None,
-        session: LanguageModelSession,
+        self, event: DiscordEvent
     ) -> ResponderResult[DiscordEvent, DiscordResponse]:
+        match event.type:
+            case event.EventType(
+                kind=event.EventType.ASK,
+                payload=request,
+            ):
+                pass
+            case _:
+                raise ValueError("AskResponder received a non-ASK event")
+
+        invocation = DiscordInvocation.from_event(event)
+        channel = await self.__fetch_channel(event.channel_id)
+        session = self.__session_factory()
         mode = request.mode
 
         tool_map = self.__tool_maps.get(mode)
@@ -100,3 +118,9 @@ class AskResponder:
                 response_type=DiscordResponse.ResponseType.REPLY(response)
             )
         )
+
+    async def __fetch_channel(self, channel_id: int) -> Messageable | None:
+        try:
+            return await self.__channel_fetcher.fetch(channel_id)
+        except (ValueError, discord.DiscordException):
+            return None
