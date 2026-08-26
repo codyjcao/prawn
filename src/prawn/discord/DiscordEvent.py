@@ -52,7 +52,7 @@ class LFGRequest(NamedTuple):
     players: int
     note: str | None
     # minutes to wait for the party to fill before expiring; None means
-    # "use the default" (resolved downstream, see DiscordEventResponder)
+    # "use the default" (resolved downstream, see DiscordEventRouter)
     wait_minutes: int | None
 
 

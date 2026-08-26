@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 import asyncio
+from unittest.mock import MagicMock
 
 import discord
 from discord.ext import commands
@@ -27,12 +28,14 @@ async def test_aiter_yields_events_put_on_the_queue():
     assert received is event
 
 
-def test_registers_unified_ask_command_with_mode_choices():
+def test_registers_all_command_builders_and_ask_mode_choices():
     bot = commands.Bot(command_prefix="", intents=discord.Intents.none())
     DiscordEventSource(bot=bot, event_queue=asyncio.Queue())
 
     command_names = {command.name for command in bot.tree.get_commands()}
-    assert "ask" in command_names
+    assert command_names == {
+        "ask", "lfg", "remind", "schedule", "summarize"
+    }
     assert "lol" not in command_names
     assert "valorant" not in command_names
 
@@ -48,3 +51,24 @@ def test_registers_unified_ask_command_with_mode_choices():
         ("League of Legends", "League of Legends"),
         ("Valorant", "Valorant"),
     ]
+
+
+async def test_thumb_reaction_enqueues_lfg_reaction_event():
+    bot = commands.Bot(command_prefix="", intents=discord.Intents.none())
+    queue: asyncio.Queue[DiscordEvent] = asyncio.Queue()
+    DiscordEventSource(bot=bot, event_queue=queue)
+
+    payload = MagicMock(spec=discord.RawReactionActionEvent)
+    payload.emoji.name = "👍"
+    payload.member.bot = False
+    payload.channel_id = 111
+    payload.message_id = 222
+    payload.user_id = 333
+
+    await bot.on_raw_reaction_add(payload)
+
+    event = queue.get_nowait()
+    assert event.channel_id == 111
+    assert event.type.kind is DiscordEvent.EventType.LFG_REACTION
+    assert event.type.payload.message_id == 222
+    assert event.type.payload.user_id == 333

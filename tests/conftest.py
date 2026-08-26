@@ -8,8 +8,19 @@ from unittest.mock import AsyncMock, MagicMock
 
 import discord
 from discord.abc import Messageable
+from discord.ext import commands
 
 from prawn.primitives import LanguageModel
+
+
+def make_slash_command(builder, name: str, event_queue):
+    bot = commands.Bot(
+        command_prefix="", intents=discord.Intents.none()
+    )
+    builder.build(bot.tree, event_queue)
+    command = bot.tree.get_command(name)
+    assert command is not None
+    return command.callback
 
 
 @dataclass
@@ -217,7 +228,7 @@ def make_discord_channel(messages: list) -> MagicMock:
 
 def make_discord_bot(channel=_UNSET) -> MagicMock:
     """A discord.ext.commands.Bot-shaped fake, injected into
-    DiscordEventResponder so it can fetch_channel/fetch_guild as needed
+    DiscordEventRouter so it can fetch_channel/fetch_guild as needed
     instead of holding onto live objects."""
     bot = MagicMock()
     resolved_channel = make_discord_channel([]) if channel is _UNSET else channel
