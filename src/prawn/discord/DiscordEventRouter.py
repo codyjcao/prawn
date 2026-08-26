@@ -18,11 +18,13 @@ from prawn.discord.DiscordEvent import AskMode, DiscordEvent
 from prawn.discord.DiscordResponse import DiscordResponse
 
 from .DiscordSessionFactory import DiscordSessionFactory
-from .responders.AskResponder import AskResponder
-from .responders.LFGResponder import LFGResponder
-from .responders.RemindResponder import RemindResponder
-from .responders.ScheduleResponder import ScheduleResponder
-from .responders.SummarizeResponder import SummarizeResponder
+from .responders import (
+    AskResponder,
+    LFGResponder,
+    RemindResponder,
+    ScheduleResponder,
+    SummarizeResponder,
+)
 
 logger = logging.getLogger(__name__)
 
