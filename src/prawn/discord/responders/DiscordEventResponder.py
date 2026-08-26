@@ -66,14 +66,11 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
             context=[system_context_item],
         )
 
-    @staticmethod
-    def __invocation(event: DiscordEvent) -> DiscordInvocation:
-        return DiscordInvocation.from_event(event)
-
     async def respond(
         self, event: DiscordEvent
     ) -> ResponderResult[DiscordEvent, DiscordResponse]:
         channel_id = event.channel_id
+        invocation = DiscordInvocation.from_event(event)
         match event.type:
             case event.EventType(
                 kind=event.EventType.SUMMARIZE_TIMEFRAME,
@@ -81,7 +78,7 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
             ):
                 channel = await self.__fetch_channel(channel_id)
                 return await SummarizeResponder.respond(
-                    invocation=self.__invocation(event),
+                    invocation=invocation,
                     timeframe=timeframe,
                     channel=channel,
                     session=self.__new_session()
@@ -92,7 +89,7 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
             ):
                 channel = await self.__fetch_channel(channel_id)
                 return await self.__ask_responder.respond(
-                    invocation=self.__invocation(event),
+                    invocation=invocation,
                     request=request,
                     channel=channel,
                     session=self.__new_session(),
@@ -102,7 +99,7 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
                 payload=schedule_request,
             ):
                 return await ScheduleResponder.respond(
-                    invocation=self.__invocation(event),
+                    invocation=invocation,
                     request=schedule_request,
                     session=self.__new_session()
                 )
@@ -111,7 +108,7 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
                 payload=remind_request,
             ):
                 return await RemindResponder.respond(
-                    invocation=self.__invocation(event),
+                    invocation=invocation,
                     request=remind_request,
                     session=self.__new_session(),
                 )
@@ -125,7 +122,7 @@ class DiscordEventResponder(Responder[DiscordEvent, DiscordResponse]):
                 payload=lfg_request,
             ):
                 return await self.__lfg_responder.respond(
-                    self.__invocation(event), lfg_request
+                    invocation, lfg_request
                 )
             case event.EventType(
                 kind=event.EventType.LFG_POSTED,
