@@ -22,11 +22,7 @@ from prawn.discord.DiscordResponse import DiscordResponse
 
 from .AskResponder import AskResponder
 from .DiscordInvocation import DiscordInvocation
-from .LFGResponder import (
-    DEFAULT_LFG_TIMEOUT_DURATION,
-    MAX_LFG_TIMEOUT_DURATION,
-    LFGResponder,
-)
+from .LFGResponder import LFGResponder
 from .RemindResponder import RemindResponder
 from .ScheduleResponder import ScheduleResponder
 from .SummarizeResponder import SummarizeResponder
