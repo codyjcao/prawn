@@ -4,3 +4,5 @@
 from .DiscordMessage import *
 from .DiscordHistoricalMessageChannel import *
 from .MessageableChannelFetcher import *
+from .DiscordInteractionReplyable import *
+from .DiscordChannelSendable import *

@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-__all__ = ("AskMode", "AskRequest", "DiscordEvent", "ScheduleRequest")
+__all__ = ("AskRequest", "DiscordEvent", "ScheduleRequest")
 
 from datetime import datetime, timezone
 from enum import Enum
@@ -11,15 +11,13 @@ from tagged_enum import TaggedEnum
 import discord
 
 
-class AskMode(str, Enum):
-    GENERAL = "General"
-    LEAGUE_OF_LEGENDS = "League of Legends"
-    VALORANT = "Valorant"
-
-
 class AskRequest(NamedTuple):
+    class Mode(str, Enum):
+        GENERAL = "General"
+        LOL = "League of Legends"
+        VALORANT = "Valorant"
     question: str
-    mode: AskMode
+    mode: Mode
 
 
 class ScheduleRequest(NamedTuple):
@@ -80,7 +78,7 @@ class DiscordEvent:
     latter have no backing interaction."""
 
     class EventType(TaggedEnum):
-        SUMMARIZE_TIMEFRAME = str | None # optional lookback window
+        SUMMARIZE = str | None # optional lookback window
         ASK = AskRequest
         SCHEDULE = ScheduleRequest
         REMIND = RemindRequest
@@ -89,6 +87,12 @@ class DiscordEvent:
         LFG_POSTED = LFGPostedPayload
         LFG_REACTION = LFGReactionPayload
         LFG_TIMEOUT = LFGTimeoutPayload
+
+    class Invocation(NamedTuple):
+        interaction: discord.Interaction | None = None
+        channel_id: int | None = None
+        creator: str | None = None
+        creator_id: int | None = None
 
     def __init__(
         self,
@@ -110,6 +114,15 @@ class DiscordEvent:
         self.__backing_interaction = interaction
         self.__event_type = event_type
         self.__channel_id = channel_id
+
+    @property
+    def invocation(self) -> Invocation:
+        return self.Invocation(
+            self.__backing_interaction, 
+            self.__channel_id, 
+            self.creator, 
+            self.creator_id
+        )
 
     @property
     def timestamp(self) -> datetime:

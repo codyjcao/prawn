@@ -5,6 +5,7 @@ __all__ = ("DiscordHistoricalMessageChannel",)
 
 from typing import AsyncIterator
 from datetime import datetime
+
 from discord.abc import Messageable
 
 from prawn.protocols import HistoryFetchable
