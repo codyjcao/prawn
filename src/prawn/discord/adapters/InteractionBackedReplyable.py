@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-__all__ = ("DiscordInteractionReplyable",)
+__all__ = ("InteractionBackedReplyable",)
 
 import logging
 
@@ -14,7 +14,7 @@ from .MessageableChannelFetcher import MessageableChannelFetcher
 logger = logging.getLogger(__name__)
 
 
-class DiscordInteractionReplyable(Replyable):
+class InteractionBackedReplyable(Replyable):
     def __init__(
         self, 
         interaction: discord.Interaction,

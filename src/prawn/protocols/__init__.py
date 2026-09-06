@@ -8,7 +8,7 @@ from .Connectable import *
 from .Schedulable import *
 from .AsyncQueue import *
 from .JSONSchema import *
-from .Fetchable import *
 from .Replyable import *
 from .Sendable import *
+from .Fetcher import *
 from .Message import *

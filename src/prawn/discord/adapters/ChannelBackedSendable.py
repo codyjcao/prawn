@@ -1,18 +1,18 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-__all__ = ("DiscordChannelSendable",)
+__all__ = ("ChannelBackedSendable",)
 
 from discord.abc import Messageable
 
-from prawn.protocols import Sendable, Fetchable
+from prawn.protocols import Sendable, Fetcher
 
 
-class DiscordChannelSendable(Sendable):
+class ChannelBackedSendable(Sendable):
     def __init__(
         self, 
         channel_id: int, 
-        channel_fetcher: Fetchable[Messageable, int]
+        channel_fetcher: Fetcher[Messageable, int]
     ):
         self.__channel_id = channel_id
         self.__channel_fetcher = channel_fetcher

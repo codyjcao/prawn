@@ -1,17 +1,25 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+__all__ = ("GuildBackedSchedulable",)
+
 from datetime import datetime
 
 import discord
+from discord.ext import commands
 
 from prawn.discord.DiscordEvent import ScheduleRequest
-from prawn.protocols import Schedulable
+from prawn.protocols import Schedulable, Fetcher
 
 
-class DiscordInteractionSchedulable(Schedulable[ScheduleRequest.Location]):
-    def __init__(self, guild: discord.Guild):
-        self.__guild = guild
+class GuildBackedSchedulable(Schedulable[ScheduleRequest.Location]):
+    def __init__(
+        self, 
+        guild_id: int, 
+        bot: commands.Bot
+    ):
+        self.__guild_id = guild_id
+        self.__bot = bot
 
     async def schedule(
         self,
@@ -21,6 +29,8 @@ class DiscordInteractionSchedulable(Schedulable[ScheduleRequest.Location]):
         end_time: datetime,
         location: ScheduleRequest.Location
     ) -> None:
+        guild = await self.__bot.fetch_guild(self.__guild_id)
+
         params = {
             "name": name,
             "description": description or "",
@@ -53,4 +63,4 @@ class DiscordInteractionSchedulable(Schedulable[ScheduleRequest.Location]):
                     f"Event not scheduled, unknown location type: {location}"
                 )
 
-        await self.__guild.create_scheduled_event(**params)
+        await guild.create_scheduled_event(**params)

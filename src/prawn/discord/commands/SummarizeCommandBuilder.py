@@ -36,7 +36,7 @@ class SummarizeCommandBuilder(AbstractCommandBuilder[DiscordEvent]):
             await interaction.response.defer()
             event = DiscordEvent(
                 interaction=interaction,
-                event_type=DiscordEvent.EventType.SUMMARIZE_TIMEFRAME(
+                event_type=DiscordEvent.EventType.SUMMARIZE(
                     timeframe
                 )
             )

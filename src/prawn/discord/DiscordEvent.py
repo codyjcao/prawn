@@ -89,10 +89,10 @@ class DiscordEvent:
         LFG_TIMEOUT = LFGTimeoutPayload
 
     class Invocation(NamedTuple):
-        interaction: discord.Interaction | None = None
-        channel_id: int | None = None
-        creator: str | None = None
-        creator_id: int | None = None
+        creator: str
+        creator_id: int
+        channel_id: int | None
+        interaction: discord.Interaction | None
 
     def __init__(
         self,
@@ -118,10 +118,10 @@ class DiscordEvent:
     @property
     def invocation(self) -> Invocation:
         return self.Invocation(
-            self.__backing_interaction, 
-            self.__channel_id, 
-            self.creator, 
-            self.creator_id
+            interaction=self.__backing_interaction, 
+            channel_id=self.__channel_id,
+            creator=self.creator, 
+            creator_id=self.creator_id
         )
 
     @property
