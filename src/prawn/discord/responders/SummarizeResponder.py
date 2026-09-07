@@ -6,18 +6,17 @@ from discord.abc import Messageable
 
 from prawn.tools import FetchMessageHistoryTool
 from prawn.discord.adapters import (
-    DiscordHistoricalMessageChannel,
+    ChannelBackedHistoryFetchable,
     MessageableChannelFetcher,
 )
 from prawn.discord.DiscordSessionFactory import DiscordSessionFactory
-from prawn.primitives import Responder, ResponderResult
 from prawn.discord.DiscordResponse import DiscordResponse
 from prawn.discord.DiscordEvent import DiscordEvent
 
 from .DiscordInvocation import DiscordInvocation
 
 
-class SummarizeResponder(Responder[DiscordEvent, DiscordResponse]):
+class SummarizeResponder:
     def __init__(
         self,
         session_factory: DiscordSessionFactory,
@@ -31,7 +30,7 @@ class SummarizeResponder(Responder[DiscordEvent, DiscordResponse]):
     ) -> ResponderResult[DiscordEvent, DiscordResponse]:
         match event.type:
             case event.EventType(
-                kind=event.EventType.SUMMARIZE_TIMEFRAME,
+                kind=event.EventType.SUMMARIZE,
                 payload=timeframe,
             ):
                 pass
@@ -55,7 +54,7 @@ class SummarizeResponder(Responder[DiscordEvent, DiscordResponse]):
         speaker = invocation.author_name or "`NO AUTHOR`"
 
         history_tool = FetchMessageHistoryTool(
-            channel=DiscordHistoricalMessageChannel(channel)
+            channel=ChannelBackedHistoryFetchable(channel)
         )
         session = self.__session_factory()
         timeframe = timeframe or (

@@ -7,6 +7,7 @@ __all__ = (
     "MAX_LFG_TIMEOUT_DURATION",
 )
 
+from typing import Protocol
 from datetime import timedelta
 
 from prawn.primitives import Responder, ResponderResult, ScheduledEvent
@@ -31,11 +32,11 @@ MAX_LFG_TIMEOUT_DURATION = timedelta(minutes=90)
 
 class LFGResponder(Responder[DiscordEvent, DiscordResponse]):
     """Routes events within the LFG lifecycle to a specialized responder."""
-
+    
     def __init__(self, tracker: LFGTracker | None = None):
         tracker = tracker or LFGTracker()
         self.__responders: dict[
-            object, Responder[DiscordEvent, DiscordResponse]
+            DiscordEvent.EventType, Responder[DiscordEvent, DiscordResponse]
         ] = {
             DiscordEvent.EventType.LFG: self.Request(),
             DiscordEvent.EventType.LFG_POSTED: self.Posted(tracker),

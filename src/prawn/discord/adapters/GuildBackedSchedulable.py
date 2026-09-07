@@ -9,7 +9,7 @@ import discord
 from discord.ext import commands
 
 from prawn.discord.DiscordEvent import ScheduleRequest
-from prawn.protocols import Schedulable, Fetcher
+from prawn.protocols import Schedulable
 
 
 class GuildBackedSchedulable(Schedulable[ScheduleRequest.Location]):
@@ -37,7 +37,6 @@ class GuildBackedSchedulable(Schedulable[ScheduleRequest.Location]):
             "start_time": start_time,
             "end_time": end_time,
             "privacy_level": discord.PrivacyLevel.guild_only,
-
         }
         match location:
             case ScheduleRequest.Location(

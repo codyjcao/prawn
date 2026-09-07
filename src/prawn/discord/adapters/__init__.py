@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 
 from .DiscordMessage import *
-from .DiscordHistoricalMessageChannel import *
+from .ChannelBackedHistoryFetchable import *
 from .MessageableChannelFetcher import *
-from .DiscordInteractionReplyable import *
-from .DiscordChannelSendable import *
-from .DiscordGuildSchedulable import *
+from .InteractionBackedReplyable import *
+from .ChannelBackedSendable import *
+from .GuildBackedSchedulable import *

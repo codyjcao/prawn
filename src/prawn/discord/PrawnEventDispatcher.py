@@ -1,37 +1,34 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-__all__ = ("DiscordEventDispatcher",)
+__all__ = ("PrawnEventDispatcher",)
 
 from typing import Protocol
 import logging
 
-from prawn.sessions import LanguageModelSession
 from prawn.protocols import (
+    Schedulable,
     Replyable,
     Sendable,
-    Schedulable,
 )
 from prawn.discord.adapters import (
-    ChannelBackedSendable,
-    MessageableChannelFetcher,
     InteractionBackedReplyable,
-    DiscordGuildSchedulable,
-
+    MessageableChannelFetcher,
+    GuildBackedSchedulable,
+    ChannelBackedSendable,
 )
 from prawn.discord.DiscordEvent import (
-    AskRequest,
-    ScheduleRequest,
-    DiscordEvent,
-    RemindRequest,
     RemindDeliverPayload,
+    ScheduleRequest,
+    RemindRequest,
+    DiscordEvent,
+    AskRequest,
 )
-
 
 logger = logging.getLogger(__name__)
 
 
-class DiscordEventDispatcher:
+class PrawnEventDispatcher:
     class SummarizeDelegate(Protocol):
         async def summarize(
             self,
@@ -68,13 +65,14 @@ class DiscordEventDispatcher:
         remind_delegate: RemindDelegate,
         schedule_delegate: ScheduleDelegate,
         channel_fetcher: MessageableChannelFetcher,
-        # event repository delegate goes here? --> SHOULD EXIST ONE LAYER UP
+        guild_schedulable: GuildBackedSchedulable,
     ):
         self.__summarize_delegate = summarize_delegate
         self.__ask_delegate = ask_delegate
         self.__remind_delegate = remind_delegate
         self.__schedule_delegate = schedule_delegate
         self.__channel_fetcher = channel_fetcher
+        self.__guild_schedulable = guild_schedulable
 
     async def dispatch(self, event: DiscordEvent):
         invocation = event.invocation
@@ -116,18 +114,8 @@ class DiscordEventDispatcher:
             ):
                 assert isinstance(request, ScheduleRequest)
 
-                if invocation.interaction is None:
-                    logger.warning("Interaction object is null! 🫢")
-                    return
-
-                if invocation.interaction.guild_id is None:
-                    logger.warning("Guild ID is null! 😒")
-                    return
-
-                guild = DiscordGuildSchedulable(guild_id)
-
                 await self.__schedule_delegate.schedule(
-                    self.__event_schedulable, request
+                    self.__guild_schedulable, request
                 )
 
             case DiscordEvent.EventType(
@@ -163,31 +151,3 @@ class DiscordEventDispatcher:
 
             case _:
                 raise NotImplementedError("SORRY NOT YET!")
-
-    class Summarizer(SummarizeDelegate):
-        # init
-        ## language model session --> LLM interaction
-        ## discord_event_sink --> dispatch event
-        ## channel_fetcher --> tool usage
-        def __init__(
-            self,
-            session: LanguageModelSession,
-            channel_fetcher: MessageableChannelFetcher
-        ):
-            self.__session = session
-            self.__channel_fetcher = channel_fetcher
-
-        async def summarize(
-            self,
-            timeframe: str | None,
-            reply_target: Replyable,
-        ):
-            ...
-
-    class TestAsk(AskDelegate):
-        # init
-        ## language_model_session
-        ##
-
-        ...
-

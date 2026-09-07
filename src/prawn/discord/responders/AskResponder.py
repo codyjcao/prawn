@@ -16,7 +16,7 @@ from prawn.discord.DiscordEvent import (
     DiscordEvent
 )
 from prawn.discord.adapters import (
-    DiscordHistoricalMessageChannel,
+    ChannelBackedHistoryFetchable,
     MessageableChannelFetcher,
 )
 from prawn.discord.DiscordSessionFactory import DiscordSessionFactory
@@ -88,7 +88,7 @@ class AskResponder(Responder[DiscordEvent, DiscordResponse]):
             await session.input(query_message)
         else:
             history_tool = FetchMessageHistoryTool(
-                DiscordHistoricalMessageChannel(channel)
+                ChannelBackedHistoryFetchable(channel)
             )
             tools.append(history_tool)
             await session.input(

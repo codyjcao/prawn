@@ -3,30 +3,48 @@
 
 __all__ = ("RemindResponder",)
 
+from typing import Protocol
 import uuid
 from datetime import datetime, timezone
 
 from prawn.primitives import Responder, ResponderResult, ScheduledEvent
 
 from prawn.discord.DiscordEvent import (
-    DiscordEvent,
     RemindDeliverPayload,
     RemindRequest,
+    DiscordEvent,
 )
 from prawn.discord.DiscordSessionFactory import DiscordSessionFactory
 from prawn.discord.DiscordResponse import (
-    DiscordResponse,
-    RemindAckResponse,
-    ReminderOutput,
     RemindMessageResponse,
+    RemindAckResponse,
+    DiscordResponse,
+    ReminderOutput,
 )
 
 from .DiscordInvocation import DiscordInvocation
 
 
 class RemindResponder(Responder[DiscordEvent, DiscordResponse]):
-    def __init__(self, session_factory: DiscordSessionFactory):
+    class Delegate(Protocol):
+        async def did_create_reminder(
+            self, 
+            reminder_id: uuid.UUID, 
+            message: str,
+            deliver_time: datetime
+        ) -> None: ...
+
+        async def did_deliver_reminder(
+            self, reminder_id: uuid.UUID
+        ) -> None: ...
+
+    def __init__(
+        self, 
+        session_factory: DiscordSessionFactory,
+        delegate: Delegate
+    ):
         self.__session_factory = session_factory
+        self.__delegate = delegate
 
     async def respond(
         self, event: DiscordEvent
@@ -66,7 +84,13 @@ class RemindResponder(Responder[DiscordEvent, DiscordResponse]):
             "minutes from the current time. Keep the message text as-is."
         )
         output = await session.output(ReminderOutput)
+
         delay = output.remind_at - datetime.now(timezone.utc)
+        key = uuid.uuid4()
+
+        await self.__delegate.did_create_reminder(
+            key, output.message, output.remind_at
+        )
 
         return ResponderResult(
             response=DiscordResponse(
@@ -77,7 +101,7 @@ class RemindResponder(Responder[DiscordEvent, DiscordResponse]):
             ),
             schedule=(
                 ScheduledEvent(
-                    key=uuid.uuid4(),
+                    key=key,
                     event=DiscordEvent(
                         channel_id=invocation.channel_id,
                         event_type=DiscordEvent.EventType.REMIND_DELIVER(

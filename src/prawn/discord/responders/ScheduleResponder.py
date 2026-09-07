@@ -7,12 +7,12 @@ import logging
 
 from prawn.primitives import Responder, ResponderResult
 
-from prawn.discord.DiscordEvent import DiscordEvent
 from prawn.discord.DiscordSessionFactory import DiscordSessionFactory
+from prawn.discord.DiscordEvent import DiscordEvent
 from prawn.discord.DiscordResponse import (
-    DiscordResponse, 
     ScheduledEventOutput,
-    ScheduleResponse
+    ScheduleResponse,
+    DiscordResponse,
 )
 
 from .DiscordInvocation import DiscordInvocation
