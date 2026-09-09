@@ -3,7 +3,7 @@
 
 from datetime import datetime, timezone
 
-from prawn.discord.adapters import DiscordHistoricalMessageChannel
+from prawn.discord.adapters import ChannelBackedHistoryFetchable
 from tests.conftest import make_discord_channel, make_discord_message
 
 
@@ -13,7 +13,7 @@ async def test_history_wraps_raw_messages_as_message_protocol():
         make_discord_message(content="second", author_name="Bob"),
     ]
     backing_channel = make_discord_channel(raw_messages)
-    channel = DiscordHistoricalMessageChannel(backing_channel)
+    channel = ChannelBackedHistoryFetchable(backing_channel)
 
     messages = [m async for m in channel.fetch_history(limit=10)]
 
@@ -25,7 +25,7 @@ async def test_history_wraps_raw_messages_as_message_protocol():
 
 async def test_history_forwards_args_to_backing_channel():
     backing_channel = make_discord_channel([])
-    channel = DiscordHistoricalMessageChannel(backing_channel)
+    channel = ChannelBackedHistoryFetchable(backing_channel)
     after = datetime(2026, 1, 1, tzinfo=timezone.utc)
     before = datetime(2026, 1, 2, tzinfo=timezone.utc)
 

@@ -20,8 +20,6 @@ crashed handler can't stall another.
 - **`/remind`** — set a reminder, either after a relative delay ("in 10
   minutes") or at an absolute time ("tomorrow at noon"); delivered back
   to the channel when it fires.
-- **`/lfg`** — post a "looking for group" call that tracks reactions and
-  automatically expires after a configurable wait.
 
 ## Architecture
 
@@ -29,11 +27,10 @@ crashed handler can't stall another.
   async pipeline that partitions inbound events by channel into
   independent queues, each drained by its own worker. A failing handler
   logs and keeps its partition alive rather than taking down the bot.
-  Responses also support self-scheduling (delayed delivery, with
-  cancel/overwrite by key) for reminders and LFG timeouts.
-- **Routing** (`DiscordEventRouter`) — dispatches events to per-feature
-  responders (Ask, Summarize, Schedule, Remind, LFG) behind a common
-  `Responder` protocol.
+  Responses also support self-scheduling for delayed reminder delivery.
+- **Routing** (`PrawnEventDispatcher`) — dispatches typed Discord events
+  to per-feature delegates and supplies the Discord capabilities each
+  operation requires.
 - **Language models** (`LanguageModelPrimitives`) — a pluggable
   `LanguageModel` abstraction with interchangeable backends (OpenAI API,
   local CLI-driven model), so the assistant's provider can be swapped
@@ -41,8 +38,8 @@ crashed handler can't stall another.
 - **MCP tools** (`prawn.tools.mcp`) — a Model Context Protocol client
   supporting both stdio and HTTP transports, used to expose external
   tool calls (e.g. game-stat lookups) to the language model.
-- **Discord adapters** — thin wrappers (`DiscordEventSource`,
-  `DiscordResponseSink`, `MessageableChannelFetcher`) that translate
+- **Discord adapters** — thin wrappers (`PrawnEventSource`,
+  `MessageableChannelFetcher`) that translate
   between `discord.py` and the bot's internal event/response types,
   keeping the core logic testable without a live Discord connection.
 
@@ -81,4 +78,4 @@ uv run pytest
 ```
 
 Tests use `pytest-asyncio` (auto mode) and cover the event pipeline,
-Discord adapters, command builders, and responders.
+Discord adapters, command builders, and dispatching.

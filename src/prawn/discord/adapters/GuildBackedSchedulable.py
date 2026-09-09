@@ -8,11 +8,11 @@ from datetime import datetime
 import discord
 from discord.ext import commands
 
-from prawn.discord.DiscordEvent import ScheduleRequest
+from prawn.discord.PrawnEvent import Schedule
 from prawn.protocols import Schedulable
 
 
-class GuildBackedSchedulable(Schedulable[ScheduleRequest.Location]):
+class GuildBackedSchedulable(Schedulable[Schedule.Request.Location]):
     def __init__(
         self, 
         guild_id: int, 
@@ -27,7 +27,7 @@ class GuildBackedSchedulable(Schedulable[ScheduleRequest.Location]):
         description: str | None,
         start_time: datetime,
         end_time: datetime,
-        location: ScheduleRequest.Location
+        location: Schedule.Request.Location
     ) -> None:
         guild = await self.__bot.fetch_guild(self.__guild_id)
 
@@ -39,20 +39,20 @@ class GuildBackedSchedulable(Schedulable[ScheduleRequest.Location]):
             "privacy_level": discord.PrivacyLevel.guild_only,
         }
         match location:
-            case ScheduleRequest.Location(
-                kind=ScheduleRequest.Location.STAGE,
+            case Schedule.Request.Location(
+                kind=Schedule.Request.Location.STAGE,
                 payload=channel
             ):
                 params["channel"] = channel
                 params["entity_type"] = discord.EntityType.stage_instance
-            case ScheduleRequest.Location(
-                kind=ScheduleRequest.Location.VOICE,
+            case Schedule.Request.Location(
+                kind=Schedule.Request.Location.VOICE,
                 payload=channel
             ):
                 params["channel"] = channel
                 params["entity_type"] = discord.EntityType.voice
-            case ScheduleRequest.Location(
-                kind=ScheduleRequest.Location.OTHER,
+            case Schedule.Request.Location(
+                kind=Schedule.Request.Location.OTHER,
                 payload=event_location
             ):
                 params["location"] = event_location

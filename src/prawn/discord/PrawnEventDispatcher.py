@@ -4,59 +4,63 @@
 __all__ = ("PrawnEventDispatcher",)
 
 from typing import Protocol
-import logging
 
-from prawn.protocols import (
-    Schedulable,
-    Replyable,
-    Sendable,
-)
-from prawn.discord.adapters import (
-    InteractionBackedReplyable,
-    MessageableChannelFetcher,
-    GuildBackedSchedulable,
-    ChannelBackedSendable,
-)
-from prawn.discord.DiscordEvent import (
-    RemindDeliverPayload,
-    ScheduleRequest,
-    RemindRequest,
-    DiscordEvent,
-    AskRequest,
-)
+import discord
 
-logger = logging.getLogger(__name__)
+from prawn.discord.PrawnEvent import (
+    Ask,
+    PrawnEvent,
+    Remind,
+    Schedule,
+    Summarize,
+)
+from prawn.protocols import Replyable, Schedulable, Sendable
 
 
 class PrawnEventDispatcher:
     class SummarizeDelegate(Protocol):
         async def summarize(
             self,
+            channel_id: int,
             timeframe: str | None,
             reply_target: Replyable,
-        ): ...
+        ) -> None: ...
 
     class AskDelegate(Protocol):
         async def ask(
-            self, 
-            request: AskRequest,
+            self,
+            request: Ask.Request,
             reply_target: Replyable,
-        ): ...
+        ) -> None: ...
 
     class RemindDelegate(Protocol):
         async def schedule_reminder(
-            self, channel_id: int, creator_id: int, request: RemindRequest
-        ): ...
+            self,
+            channel_id: int,
+            creator_id: int,
+            request: Remind.Request,
+            reply_target: Replyable,
+        ) -> None: ...
 
-        async def deliver_reminder(self, message: str, channel: Sendable): ...
+        async def deliver_reminder(
+            self,
+            message: str,
+            channel: Sendable,
+        ) -> None: ...
 
     class ScheduleDelegate(Protocol):
         async def schedule(
             self,
-            schedulable: Schedulable[ScheduleRequest.Location],
-            request: ScheduleRequest,
-        ):
-            ...
+            schedulable: Schedulable[Schedule.Request.Location],
+            request: Schedule.Request,
+            reply_target: Replyable,
+        ) -> None: ...
+
+    class ReplyableFactory(Protocol):
+        def __call__(self, interaction: discord.Interaction) -> Replyable: ...
+
+    class SendableFactory(Protocol):
+        def __call__(self, channel_id: int) -> Sendable: ...
 
     def __init__(
         self,
@@ -64,90 +68,74 @@ class PrawnEventDispatcher:
         ask_delegate: AskDelegate,
         remind_delegate: RemindDelegate,
         schedule_delegate: ScheduleDelegate,
-        channel_fetcher: MessageableChannelFetcher,
-        guild_schedulable: GuildBackedSchedulable,
+        guild_schedulable: Schedulable[Schedule.Request.Location],
+        replyable_factory: ReplyableFactory,
+        sendable_factory: SendableFactory,
     ):
         self.__summarize_delegate = summarize_delegate
         self.__ask_delegate = ask_delegate
         self.__remind_delegate = remind_delegate
         self.__schedule_delegate = schedule_delegate
-        self.__channel_fetcher = channel_fetcher
         self.__guild_schedulable = guild_schedulable
 
-    async def dispatch(self, event: DiscordEvent):
-        invocation = event.invocation
-        match event.type:
-            case DiscordEvent.EventType(
-                kind=DiscordEvent.EventType.SUMMARIZE,
-                payload=timeframe
-            ):
-                assert isinstance(timeframe, str | None)
-                if invocation.interaction is None:
-                    logger.warning("Interaction object is null! 🫢")
-                    return
-                
-                reply_target = InteractionBackedReplyable(
-                    invocation.interaction, self.__channel_fetcher
-                )
+        self.__replyable_factory = replyable_factory
+        self.__sendable_factory = sendable_factory
 
+    async def dispatch(self, event: PrawnEvent) -> None:
+        match event:
+            case PrawnEvent(
+                kind=PrawnEvent.SUMMARIZE,
+                payload=payload,
+            ):
+                assert isinstance(payload, Summarize.Payload)
                 await self.__summarize_delegate.summarize(
-                    timeframe, reply_target
+                    payload.channel_id,
+                    payload.timeframe,
+                    self.__replyable_factory(payload.interaction),
                 )
 
-            case DiscordEvent.EventType(
-                kind=DiscordEvent.EventType.ASK,
-                payload=request
+            case PrawnEvent(
+                kind=PrawnEvent.ASK,
+                payload=payload,
             ):
-                assert isinstance(request, AskRequest)
-                if invocation.interaction is None:
-                    logger.warning("Interaction object is null! 🫢")
-                    return
-                
-                reply_target = InteractionBackedReplyable(
-                    invocation.interaction, self.__channel_fetcher
+                assert isinstance(payload, Ask.Payload)
+                await self.__ask_delegate.ask(
+                    payload.request,
+                    self.__replyable_factory(payload.interaction),
                 )
-                await self.__ask_delegate.ask(request, reply_target)
 
-            case DiscordEvent.EventType(
-                kind=DiscordEvent.EventType.SCHEDULE,
-                payload=request
+            case PrawnEvent(
+                kind=PrawnEvent.SCHEDULE,
+                payload=payload,
             ):
-                assert isinstance(request, ScheduleRequest)
-
+                assert isinstance(payload, Schedule.Payload)
                 await self.__schedule_delegate.schedule(
-                    self.__guild_schedulable, request
+                    self.__guild_schedulable,
+                    payload.request,
+                    self.__replyable_factory(payload.interaction),
                 )
 
-            case DiscordEvent.EventType(
-                kind=DiscordEvent.EventType.REMIND,
-                payload=request
+            case PrawnEvent(
+                kind=PrawnEvent.REMIND,
+                payload=payload,
             ):
-                assert isinstance(request, RemindRequest)
-                if invocation.channel_id is None:
-                    logger.warning("No channel id! 🥹")
-                    return
-                if invocation.creator_id is None:
-                    logger.warning("No creator id! 💃🏿")
-                    return
-                
+                assert isinstance(payload, Remind.Payload)
                 await self.__remind_delegate.schedule_reminder(
-                    invocation.channel_id, invocation.creator_id, request
+                    payload.channel_id,
+                    payload.creator_id,
+                    payload.request,
+                    self.__replyable_factory(payload.interaction),
                 )
 
-            case DiscordEvent.EventType(
-                kind=DiscordEvent.EventType.REMIND_DELIVER,
-                payload=payload
+            case PrawnEvent(
+                kind=PrawnEvent.REMIND_DELIVER,
+                payload=payload,
             ):
-                assert isinstance(payload, RemindDeliverPayload)
-                channel = ChannelBackedSendable(
-                    payload.channel_id, 
-                    self.__channel_fetcher
-                )
-
+                assert isinstance(payload, Remind.DeliverPayload)
                 await self.__remind_delegate.deliver_reminder(
                     payload.message,
-                    channel
+                    self.__sendable_factory(payload.channel_id),
                 )
 
             case _:
-                raise NotImplementedError("SORRY NOT YET!")
+                raise NotImplementedError("Unsupported Discord event")
