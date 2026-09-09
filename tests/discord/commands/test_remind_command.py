@@ -3,7 +3,7 @@
 
 import asyncio
 
-from prawn.discord.DiscordEvent import DiscordEvent, RemindRequest
+from prawn.discord.PrawnEvent import PrawnEvent, Remind
 from prawn.discord.commands.RemindCommandBuilder import RemindCommandBuilder
 from tests.conftest import (
     make_discord_interaction,
@@ -17,7 +17,7 @@ def make_remind_command(queue):
 
 async def test_remind_entry_rejects_both_timer_and_time():
     interaction = make_discord_interaction()
-    queue: asyncio.Queue[DiscordEvent] = asyncio.Queue()
+    queue: asyncio.Queue[PrawnEvent] = asyncio.Queue()
     remind = make_remind_command(queue)
 
     await remind(
@@ -31,7 +31,7 @@ async def test_remind_entry_rejects_both_timer_and_time():
 
 async def test_remind_entry_enqueues_with_timer():
     interaction = make_discord_interaction()
-    queue: asyncio.Queue[DiscordEvent] = asyncio.Queue()
+    queue: asyncio.Queue[PrawnEvent] = asyncio.Queue()
     remind = make_remind_command(queue)
 
     await remind(
@@ -39,15 +39,16 @@ async def test_remind_entry_enqueues_with_timer():
     )
 
     event = await queue.get()
-    assert event.type.kind is DiscordEvent.EventType.REMIND
-    assert event.type.payload == RemindRequest(
+    assert event.kind is PrawnEvent.REMIND
+    assert event.payload.interaction is interaction
+    assert event.payload.request == Remind.Request(
         "take out the trash", "in 10 minutes", None
     )
 
 
 async def test_remind_entry_enqueues_with_time():
     interaction = make_discord_interaction()
-    queue: asyncio.Queue[DiscordEvent] = asyncio.Queue()
+    queue: asyncio.Queue[PrawnEvent] = asyncio.Queue()
     remind = make_remind_command(queue)
 
     await remind(
@@ -55,21 +56,23 @@ async def test_remind_entry_enqueues_with_time():
     )
 
     event = await queue.get()
-    assert event.type.kind is DiscordEvent.EventType.REMIND
-    assert event.type.payload == RemindRequest(
+    assert event.kind is PrawnEvent.REMIND
+    assert event.payload.interaction is interaction
+    assert event.payload.request == Remind.Request(
         "take out the trash", None, "tomorrow at noon"
     )
 
 
 async def test_remind_entry_enqueues_with_neither():
     interaction = make_discord_interaction()
-    queue: asyncio.Queue[DiscordEvent] = asyncio.Queue()
+    queue: asyncio.Queue[PrawnEvent] = asyncio.Queue()
     remind = make_remind_command(queue)
 
     await remind(interaction, "take out the trash", None, None)
 
     event = await queue.get()
-    assert event.type.kind is DiscordEvent.EventType.REMIND
-    assert event.type.payload == RemindRequest(
+    assert event.kind is PrawnEvent.REMIND
+    assert event.payload.interaction is interaction
+    assert event.payload.request == Remind.Request(
         "take out the trash", None, None
     )

@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 
 import discord
 
-from prawn.discord.DiscordEvent import DiscordEvent, ScheduleRequest
+from prawn.discord.PrawnEvent import PrawnEvent, Schedule
 from prawn.discord.commands.ScheduleCommandBuilder import (
     ScheduleCommandBuilder,
 )
@@ -22,7 +22,7 @@ def make_schedule_command(queue):
 
 async def test_schedule_entry_rejects_neither_channel_nor_location():
     interaction = make_discord_interaction()
-    queue: asyncio.Queue[DiscordEvent] = asyncio.Queue()
+    queue: asyncio.Queue[PrawnEvent] = asyncio.Queue()
     schedule = make_schedule_command(queue)
 
     await schedule(
@@ -34,7 +34,7 @@ async def test_schedule_entry_rejects_neither_channel_nor_location():
 
 async def test_schedule_entry_rejects_both_channel_and_location():
     interaction = make_discord_interaction()
-    queue: asyncio.Queue[DiscordEvent] = asyncio.Queue()
+    queue: asyncio.Queue[PrawnEvent] = asyncio.Queue()
     voice_channel = MagicMock(spec=discord.VoiceChannel)
     schedule = make_schedule_command(queue)
 
@@ -48,7 +48,7 @@ async def test_schedule_entry_rejects_both_channel_and_location():
 
 async def test_schedule_entry_enqueues_with_voice_channel():
     interaction = make_discord_interaction()
-    queue: asyncio.Queue[DiscordEvent] = asyncio.Queue()
+    queue: asyncio.Queue[PrawnEvent] = asyncio.Queue()
     voice_channel = MagicMock(spec=discord.VoiceChannel)
     schedule = make_schedule_command(queue)
 
@@ -58,15 +58,16 @@ async def test_schedule_entry_enqueues_with_voice_channel():
     )
 
     event = await queue.get()
-    assert event.type.kind is DiscordEvent.EventType.SCHEDULE
-    location = event.type.payload.location
-    assert location.kind is ScheduleRequest.Location.VOICE
+    assert event.kind is PrawnEvent.SCHEDULE
+    assert event.payload.interaction is interaction
+    location = event.payload.request.location
+    assert location.kind is Schedule.Request.Location.VOICE
     assert location.payload is voice_channel
 
 
 async def test_schedule_entry_enqueues_with_stage_channel():
     interaction = make_discord_interaction()
-    queue: asyncio.Queue[DiscordEvent] = asyncio.Queue()
+    queue: asyncio.Queue[PrawnEvent] = asyncio.Queue()
     stage_channel = MagicMock(spec=discord.StageChannel)
     schedule = make_schedule_command(queue)
 
@@ -76,15 +77,16 @@ async def test_schedule_entry_enqueues_with_stage_channel():
     )
 
     event = await queue.get()
-    assert event.type.kind is DiscordEvent.EventType.SCHEDULE
-    location = event.type.payload.location
-    assert location.kind is ScheduleRequest.Location.STAGE
+    assert event.kind is PrawnEvent.SCHEDULE
+    assert event.payload.interaction is interaction
+    location = event.payload.request.location
+    assert location.kind is Schedule.Request.Location.STAGE
     assert location.payload is stage_channel
 
 
 async def test_schedule_entry_enqueues_with_location():
     interaction = make_discord_interaction()
-    queue: asyncio.Queue[DiscordEvent] = asyncio.Queue()
+    queue: asyncio.Queue[PrawnEvent] = asyncio.Queue()
     schedule = make_schedule_command(queue)
 
     await schedule(
@@ -93,8 +95,9 @@ async def test_schedule_entry_enqueues_with_location():
     )
 
     event = await queue.get()
-    assert event.type.kind is DiscordEvent.EventType.SCHEDULE
-    assert event.type.payload == ScheduleRequest(
+    assert event.kind is PrawnEvent.SCHEDULE
+    assert event.payload.interaction is interaction
+    assert event.payload.request == Schedule.Request(
         "movie night", "next friday at 8pm",
-        ScheduleRequest.Location.OTHER("the treehouse"), "bring snacks",
+        Schedule.Request.Location.OTHER("the treehouse"), "bring snacks",
     )

@@ -190,9 +190,12 @@ def make_discord_interaction(channel=_UNSET, guild=_UNSET):
     interaction.id = 987654321
     interaction.created_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
     interaction.channel = MagicMock() if channel is _UNSET else channel
+    interaction.channel_id = None if channel is None else 555
     interaction.guild = make_discord_guild() if guild is _UNSET else guild
+    interaction.guild_id = None if guild is None else 444
     interaction.user.id = 222
     interaction.user.display_name = "Codes"
+    interaction.is_expired.return_value = False
     interaction.response.defer = AsyncMock()
     interaction.response.send_message = AsyncMock()
     interaction.followup.send = AsyncMock()
@@ -228,7 +231,7 @@ def make_discord_channel(messages: list) -> MagicMock:
 
 def make_discord_bot(channel=_UNSET) -> MagicMock:
     """A discord.ext.commands.Bot-shaped fake, injected into
-    DiscordEventRouter so it can fetch_channel/fetch_guild as needed
+    PrawnEventRouter so it can fetch_channel/fetch_guild as needed
     instead of holding onto live objects."""
     bot = MagicMock()
     resolved_channel = make_discord_channel([]) if channel is _UNSET else channel

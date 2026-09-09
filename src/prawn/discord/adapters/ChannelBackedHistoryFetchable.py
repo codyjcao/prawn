@@ -1,10 +1,11 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-__all__ = ("DiscordHistoricalMessageChannel",)
+__all__ = ("ChannelBackedHistoryFetchable",)
 
 from typing import AsyncIterator
 from datetime import datetime
+
 from discord.abc import Messageable
 
 from prawn.protocols import HistoryFetchable
@@ -12,7 +13,7 @@ from prawn.protocols import HistoryFetchable
 from .DiscordMessage import DiscordMessage
 
 
-class DiscordHistoricalMessageChannel(HistoryFetchable[DiscordMessage]):
+class ChannelBackedHistoryFetchable(HistoryFetchable[DiscordMessage]):
     def __init__(self, channel: Messageable):
         self.__channel = channel
 

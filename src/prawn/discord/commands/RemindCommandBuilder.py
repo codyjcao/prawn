@@ -8,16 +8,16 @@ from discord import app_commands
 from discord.app_commands import CommandTree
 
 from prawn.protocols import AsyncPuttable
-from prawn.discord.DiscordEvent import DiscordEvent, RemindRequest
+from prawn.discord.PrawnEvent import PrawnEvent, Remind
 
 from .AbstractCommandBuilder import AbstractCommandBuilder
 
 
-class RemindCommandBuilder(AbstractCommandBuilder[DiscordEvent]):
+class RemindCommandBuilder(AbstractCommandBuilder[PrawnEvent]):
     @staticmethod
     def build(
         command_tree: CommandTree,
-        event_queue: AsyncPuttable[DiscordEvent],
+        event_queue: AsyncPuttable[PrawnEvent],
     ) -> None:
         @command_tree.command(
             name="remind", description="Set a reminder"
@@ -47,10 +47,10 @@ class RemindCommandBuilder(AbstractCommandBuilder[DiscordEvent]):
                 return
 
             await interaction.response.defer()
-            event = DiscordEvent(
-                interaction=interaction,
-                event_type=DiscordEvent.EventType.REMIND(
-                    RemindRequest(message, timer, time)
+            event = PrawnEvent.REMIND(
+                Remind.Payload(
+                    interaction,
+                    Remind.Request(message, timer, time),
                 )
             )
             await event_queue.put(event)

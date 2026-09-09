@@ -8,16 +8,16 @@ from discord import app_commands
 from discord.app_commands import CommandTree
 
 from prawn.protocols import AsyncPuttable
-from prawn.discord.DiscordEvent import DiscordEvent, ScheduleRequest
+from prawn.discord.PrawnEvent import PrawnEvent, Schedule
 
 from .AbstractCommandBuilder import AbstractCommandBuilder
 
 
-class ScheduleCommandBuilder(AbstractCommandBuilder[DiscordEvent]):
+class ScheduleCommandBuilder(AbstractCommandBuilder[PrawnEvent]):
     @staticmethod
     def build(
         command_tree: CommandTree,
-        event_queue: AsyncPuttable[DiscordEvent],
+        event_queue: AsyncPuttable[PrawnEvent],
     ) -> None:
         @command_tree.command(
             name="schedule", description="Schedule an event"
@@ -48,18 +48,18 @@ class ScheduleCommandBuilder(AbstractCommandBuilder[DiscordEvent]):
             location: str | None = None,
             description: str | None = None,
         ) -> None:
-            resolved_location: ScheduleRequest.Location
+            resolved_location: Schedule.Request.Location
             if channel is not None and location is None:
                 if isinstance(channel, discord.VoiceChannel):
-                    resolved_location = ScheduleRequest.Location.VOICE(
+                    resolved_location = Schedule.Request.Location.VOICE(
                         channel
                     )
                 elif isinstance(channel, discord.StageChannel):
-                    resolved_location = ScheduleRequest.Location.STAGE(
+                    resolved_location = Schedule.Request.Location.STAGE(
                         channel
                     )
             elif location is not None and channel is None:
-                resolved_location = ScheduleRequest.Location.OTHER(location)
+                resolved_location = Schedule.Request.Location.OTHER(location)
             else:
                 await interaction.response.send_message(
                     "Specify exactly one of `channel` or `location`.",
@@ -68,12 +68,12 @@ class ScheduleCommandBuilder(AbstractCommandBuilder[DiscordEvent]):
                 return
 
             await interaction.response.defer()
-            event = DiscordEvent(
-                interaction=interaction,
-                event_type=DiscordEvent.EventType.SCHEDULE(
-                    ScheduleRequest(
-                        what, when, resolved_location, description
-                    )
+            event = PrawnEvent.SCHEDULE(
+                Schedule.Payload(
+                    interaction,
+                    Schedule.Request(
+                        what, when, resolved_location, description,
+                    ),
                 )
             )
             await event_queue.put(event)

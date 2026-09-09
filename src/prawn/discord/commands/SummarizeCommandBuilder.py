@@ -9,16 +9,16 @@ from discord.app_commands import CommandTree
 
 from prawn.protocols import AsyncPuttable
 
-from prawn.discord.DiscordEvent import DiscordEvent
+from prawn.discord.PrawnEvent import PrawnEvent, Summarize
 
 from .AbstractCommandBuilder import AbstractCommandBuilder
 
 
-class SummarizeCommandBuilder(AbstractCommandBuilder[DiscordEvent]):
+class SummarizeCommandBuilder(AbstractCommandBuilder[PrawnEvent]):
     @staticmethod
     def build(
         command_tree: CommandTree,
-        event_queue: AsyncPuttable[DiscordEvent],
+        event_queue: AsyncPuttable[PrawnEvent],
     ) -> None:
         @command_tree.command(
             name="summarize",
@@ -34,10 +34,7 @@ class SummarizeCommandBuilder(AbstractCommandBuilder[DiscordEvent]):
             timeframe: str | None = None,
         ) -> None:
             await interaction.response.defer()
-            event = DiscordEvent(
-                interaction=interaction,
-                event_type=DiscordEvent.EventType.SUMMARIZE_TIMEFRAME(
-                    timeframe
-                )
+            event = PrawnEvent.SUMMARIZE(
+                Summarize.Payload(interaction, timeframe)
             )
             await event_queue.put(event)

@@ -6,10 +6,10 @@ __all__ = ("MessageableChannelFetcher",)
 from discord.ext import commands
 from discord.abc import Messageable
 
-from prawn.protocols import Fetchable
+from prawn.protocols import Fetcher
 
 
-class MessageableChannelFetcher(Fetchable[Messageable, int]):
+class MessageableChannelFetcher(Fetcher[Messageable, int]):
     def __init__(self, bot: commands.Bot):
         self.__bot = bot
 
