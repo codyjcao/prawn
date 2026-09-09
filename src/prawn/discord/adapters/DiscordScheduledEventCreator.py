@@ -1,18 +1,20 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-__all__ = ("GuildBackedSchedulable",)
+__all__ = ("DiscordScheduledEventCreator",)
 
 from datetime import datetime
 
 import discord
 from discord.ext import commands
 
-from prawn.discord.PrawnEvent import Schedule
-from prawn.protocols import Schedulable
+from prawn.discord.PrawnEvent import ScheduleEvent
+from prawn.protocols import ScheduledEventCreator
 
 
-class GuildBackedSchedulable(Schedulable[Schedule.Request.Location]):
+class DiscordScheduledEventCreator(
+    ScheduledEventCreator[ScheduleEvent.Request.Location]
+):
     def __init__(
         self, 
         guild_id: int, 
@@ -21,13 +23,13 @@ class GuildBackedSchedulable(Schedulable[Schedule.Request.Location]):
         self.__guild_id = guild_id
         self.__bot = bot
 
-    async def schedule(
+    async def create_scheduled_event(
         self,
         name: str,
         description: str | None,
         start_time: datetime,
         end_time: datetime,
-        location: Schedule.Request.Location
+        location: ScheduleEvent.Request.Location
     ) -> None:
         guild = await self.__bot.fetch_guild(self.__guild_id)
 
@@ -39,20 +41,20 @@ class GuildBackedSchedulable(Schedulable[Schedule.Request.Location]):
             "privacy_level": discord.PrivacyLevel.guild_only,
         }
         match location:
-            case Schedule.Request.Location(
-                kind=Schedule.Request.Location.STAGE,
+            case ScheduleEvent.Request.Location(
+                kind=ScheduleEvent.Request.Location.STAGE,
                 payload=channel
             ):
                 params["channel"] = channel
                 params["entity_type"] = discord.EntityType.stage_instance
-            case Schedule.Request.Location(
-                kind=Schedule.Request.Location.VOICE,
+            case ScheduleEvent.Request.Location(
+                kind=ScheduleEvent.Request.Location.VOICE,
                 payload=channel
             ):
                 params["channel"] = channel
                 params["entity_type"] = discord.EntityType.voice
-            case Schedule.Request.Location(
-                kind=Schedule.Request.Location.OTHER,
+            case ScheduleEvent.Request.Location(
+                kind=ScheduleEvent.Request.Location.OTHER,
                 payload=event_location
             ):
                 params["location"] = event_location

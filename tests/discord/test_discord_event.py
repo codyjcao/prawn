@@ -7,7 +7,7 @@ from prawn.discord.PrawnEvent import (
     Ask,
     PrawnEvent,
     Remind,
-    Schedule,
+    ScheduleEvent,
     Summarize,
 )
 from tests.conftest import make_discord_interaction
@@ -49,12 +49,12 @@ def test_payload_shapes_require_interactions_for_user_commands():
             )
         ),
         PrawnEvent.SCHEDULE(
-            Schedule.Payload(
+            ScheduleEvent.Payload(
                 interaction,
-                Schedule.Request(
+                ScheduleEvent.Request(
                     "movie night",
                     "tomorrow",
-                    Schedule.Request.Location.OTHER("the treehouse"),
+                    ScheduleEvent.Request.Location.OTHER("the treehouse"),
                     None,
                 ),
             )

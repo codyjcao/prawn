@@ -1,7 +1,13 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-__all__ = ("Ask", "PrawnEvent", "Remind", "Schedule", "Summarize")
+__all__ = (
+    "Ask",
+    "PrawnEvent",
+    "Remind",
+    "ScheduleEvent",
+    "Summarize",
+)
 
 from enum import Enum
 from typing import NamedTuple
@@ -54,7 +60,7 @@ class Summarize:
             return self.interaction.user.id
 
 
-class Schedule:
+class ScheduleEvent:
     class Request(NamedTuple):
         class Location(TaggedEnum):
             VOICE = discord.VoiceChannel
@@ -63,12 +69,12 @@ class Schedule:
 
         what: str
         when: str
-        location: Schedule.Request.Location
+        location: ScheduleEvent.Request.Location
         description: str | None
 
     class Payload(NamedTuple):
         interaction: discord.Interaction
-        request: Schedule.Request
+        request: ScheduleEvent.Request
 
         @property
         def channel_id(self) -> int:
@@ -108,7 +114,7 @@ class PrawnEvent(TaggedEnum):
 
     SUMMARIZE = Summarize.Payload
     ASK = Ask.Payload
-    SCHEDULE = Schedule.Payload
+    SCHEDULE = ScheduleEvent.Payload
     REMIND = Remind.Payload
     REMIND_DELIVER = Remind.DeliverPayload
 
