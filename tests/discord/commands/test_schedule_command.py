@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 
 import discord
 
-from prawn.discord.PrawnEvent import PrawnEvent, Schedule
+from prawn.discord.PrawnEvent import PrawnEvent, ScheduleEvent
 from prawn.discord.commands.ScheduleCommandBuilder import (
     ScheduleCommandBuilder,
 )
@@ -61,7 +61,7 @@ async def test_schedule_entry_enqueues_with_voice_channel():
     assert event.kind is PrawnEvent.SCHEDULE
     assert event.payload.interaction is interaction
     location = event.payload.request.location
-    assert location.kind is Schedule.Request.Location.VOICE
+    assert location.kind is ScheduleEvent.Request.Location.VOICE
     assert location.payload is voice_channel
 
 
@@ -80,7 +80,7 @@ async def test_schedule_entry_enqueues_with_stage_channel():
     assert event.kind is PrawnEvent.SCHEDULE
     assert event.payload.interaction is interaction
     location = event.payload.request.location
-    assert location.kind is Schedule.Request.Location.STAGE
+    assert location.kind is ScheduleEvent.Request.Location.STAGE
     assert location.payload is stage_channel
 
 
@@ -97,7 +97,7 @@ async def test_schedule_entry_enqueues_with_location():
     event = await queue.get()
     assert event.kind is PrawnEvent.SCHEDULE
     assert event.payload.interaction is interaction
-    assert event.payload.request == Schedule.Request(
+    assert event.payload.request == ScheduleEvent.Request(
         "movie night", "next friday at 8pm",
-        Schedule.Request.Location.OTHER("the treehouse"), "bring snacks",
+        ScheduleEvent.Request.Location.OTHER("the treehouse"), "bring snacks",
     )

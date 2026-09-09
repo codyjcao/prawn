@@ -5,7 +5,7 @@ from .HistoryFetchable import *
 from .AsyncPuttable import *
 from .AsyncGettable import *
 from .Connectable import *
-from .Schedulable import *
+from .ScheduledEventCreator import *
 from .Dispatcher import *
 from .AsyncQueue import *
 from .JSONSchema import *

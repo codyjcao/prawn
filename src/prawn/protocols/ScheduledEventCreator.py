@@ -1,15 +1,15 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-__all__ = ("Schedulable",)
+__all__ = ("ScheduledEventCreator",)
 
 from typing import Protocol
 
 from datetime import datetime
 
 
-class Schedulable[TLocation](Protocol):
-    async def schedule(
+class ScheduledEventCreator[TLocation](Protocol):
+    async def create_scheduled_event(
         self,
         name: str,
         description: str | None,

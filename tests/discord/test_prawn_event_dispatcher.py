@@ -8,7 +8,7 @@ from prawn.discord.PrawnEvent import (
     Ask,
     PrawnEvent,
     Remind,
-    Schedule,
+    ScheduleEvent,
     Summarize,
 )
 from prawn.discord.PrawnEventDispatcher import PrawnEventDispatcher
@@ -24,7 +24,7 @@ def make_dispatcher():
     remind.schedule_reminder = AsyncMock()
     remind.deliver_reminder = AsyncMock()
     schedule = MagicMock()
-    schedule.schedule = AsyncMock()
+    schedule.schedule_event = AsyncMock()
     guild_schedulable = MagicMock()
     replyable_factory = lambda interaction: InteractionBackedReplyable(
         interaction
@@ -82,18 +82,20 @@ async def test_dispatches_ask_with_reply_target():
 async def test_dispatches_schedule_with_acknowledgement_target():
     dispatcher, _, _, _, schedule, schedulable = make_dispatcher()
     interaction = make_discord_interaction()
-    request = Schedule.Request(
+    request = ScheduleEvent.Request(
         "movie night",
         "tomorrow",
-        Schedule.Request.Location.OTHER("the treehouse"),
+        ScheduleEvent.Request.Location.OTHER("the treehouse"),
         None,
     )
 
     await dispatcher.dispatch(
-        PrawnEvent.SCHEDULE(Schedule.Payload(interaction, request))
+        PrawnEvent.SCHEDULE(ScheduleEvent.Payload(interaction, request))
     )
 
-    target, dispatched_request, reply_target = schedule.schedule.await_args.args
+    target, dispatched_request, reply_target = (
+        schedule.schedule_event.await_args.args
+    )
     assert target is schedulable
     assert dispatched_request == request
     await reply_target.reply("scheduled")
@@ -128,6 +130,7 @@ async def test_dispatches_reminder_delivery_without_an_interaction():
         )
     )
 
-    message, channel = remind.deliver_reminder.await_args.args
+    message, channel, creator_id = remind.deliver_reminder.await_args.args
     assert message == "take a break"
     assert channel is not None
+    assert creator_id == 222

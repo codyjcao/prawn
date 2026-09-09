@@ -6,4 +6,4 @@ from .ChannelBackedHistoryFetchable import *
 from .MessageableChannelFetcher import *
 from .InteractionBackedReplyable import *
 from .ChannelBackedSendable import *
-from .GuildBackedSchedulable import *
+from .DiscordScheduledEventCreator import *

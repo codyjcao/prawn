@@ -8,7 +8,7 @@ from discord import app_commands
 from discord.app_commands import CommandTree
 
 from prawn.protocols import AsyncPuttable
-from prawn.discord.PrawnEvent import PrawnEvent, Schedule
+from prawn.discord.PrawnEvent import PrawnEvent, ScheduleEvent
 
 from .AbstractCommandBuilder import AbstractCommandBuilder
 
@@ -48,18 +48,20 @@ class ScheduleCommandBuilder(AbstractCommandBuilder[PrawnEvent]):
             location: str | None = None,
             description: str | None = None,
         ) -> None:
-            resolved_location: Schedule.Request.Location
+            resolved_location: ScheduleEvent.Request.Location
             if channel is not None and location is None:
                 if isinstance(channel, discord.VoiceChannel):
-                    resolved_location = Schedule.Request.Location.VOICE(
+                    resolved_location = ScheduleEvent.Request.Location.VOICE(
                         channel
                     )
                 elif isinstance(channel, discord.StageChannel):
-                    resolved_location = Schedule.Request.Location.STAGE(
+                    resolved_location = ScheduleEvent.Request.Location.STAGE(
                         channel
                     )
             elif location is not None and channel is None:
-                resolved_location = Schedule.Request.Location.OTHER(location)
+                resolved_location = ScheduleEvent.Request.Location.OTHER(
+                    location
+                )
             else:
                 await interaction.response.send_message(
                     "Specify exactly one of `channel` or `location`.",
@@ -69,9 +71,9 @@ class ScheduleCommandBuilder(AbstractCommandBuilder[PrawnEvent]):
 
             await interaction.response.defer()
             event = PrawnEvent.SCHEDULE(
-                Schedule.Payload(
+                ScheduleEvent.Payload(
                     interaction,
-                    Schedule.Request(
+                    ScheduleEvent.Request(
                         what, when, resolved_location, description,
                     ),
                 )

@@ -3,7 +3,6 @@
 
 __all__ = ("ConcreteAskDelegate",)
 
-from typing import Protocol
 from collections.abc import Mapping
 
 from prawn.primitives import LanguageModel
