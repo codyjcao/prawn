@@ -15,9 +15,9 @@ from prawn.discord.PrawnEvent import (
     Ask,
 )
 from prawn.protocols import (
+    ScheduledEventCreator,
     Dispatcher,
     Replyable,
-    ScheduledEventCreator,
     Sendable,
 )
 

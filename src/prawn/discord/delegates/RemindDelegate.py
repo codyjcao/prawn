@@ -3,39 +3,83 @@
 
 __all__ = ("ConcreteRemindDelegate",)
 
-from typing import Protocol
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import datetime, timezone
 
-from discord.abc import Messageable
+import discord
 
 from prawn.sessions import LanguageModelSession
-from prawn.discord.PrawnEvent import Remind
+from prawn.discord.PrawnEvent import Remind, PrawnEvent
 from prawn.discord.PrawnEventDispatcher import PrawnEventDispatcher
-from prawn.protocols import Fetcher, Replyable, Sendable
+from prawn.protocols import EventTimer, Replyable, Sendable
+
+
+@dataclass(frozen=True)
+class ReminderOutput:
+    message: str
+    remind_at: datetime
 
 
 class ConcreteRemindDelegate(PrawnEventDispatcher.RemindDelegate):
+    PROMPT = (
+        "Resolve this reminder request into an absolute reminder time. "
+        "The current time is {current_time}. "
+        "Message: {message}. "
+        "Timer: {timer}. "
+        "Time: {time}. "
+        "A timer is a relative delay, such as 'in 10 minutes'. A time is "
+        "an absolute or relative point in time, such as 'tomorrow at noon'. "
+        "If neither is provided, use 10 minutes from the current time. "
+        "Return a timezone-aware remind_at value and keep the message "
+        "exactly as provided."
+    )
+
     def __init__(
         self,
         session: LanguageModelSession,
-        channel_fetcher: Fetcher[Messageable, int],
+        event_timer: EventTimer[PrawnEvent],
     ):
         self.__session = session
-        self.__channel_fetcher = channel_fetcher
+        self.__event_timer = event_timer
 
     async def schedule_reminder(
         self,
         channel_id: int,
         creator_id: int,
         request: Remind.Request,
-        reply_target: Replyable
+        reply_target: Replyable,
     ) -> None:
-        ...
+        current_time = datetime.now(timezone.utc)
+        await self.__session.input(
+            self.PROMPT.format(
+                current_time=current_time.isoformat(),
+                message=request.message,
+                timer=request.timer or "(none provided)",
+                time=request.time or "(none provided)",
+            )
+        )
+        output = await self.__session.output(ReminderOutput)
+
+        await self.__event_timer.enqueue_at(
+            output.remind_at,
+            PrawnEvent.REMIND_DELIVER(
+                Remind.DeliverPayload(
+                    channel_id,
+                    creator_id,
+                    output.message,
+                )
+            ),
+        )
+
+        remind_at = discord.utils.format_dt(output.remind_at, style="f")
+        await reply_target.reply(
+            f'I\'ll remind you about "{output.message}" at {remind_at}.'
+        )
 
     async def deliver_reminder(
-        self, 
-        message: str, 
-        channel: Sendable, 
-        creator_id: int
+        self,
+        message: str,
+        channel: Sendable,
+        creator_id: int,
     ) -> None:
-        await channel.send(message)
+        await channel.send(f"<@{creator_id}> {message}")

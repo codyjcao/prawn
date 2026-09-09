@@ -36,7 +36,10 @@ class ScheduleCommandBuilder(AbstractCommandBuilder[PrawnEvent]):
                 "Somewhere else it's happening, e.g. 'Alice's place' "
                 "(omit if using `channel`)"
             ),
-            description="Optional extra details for the event (optional)",
+            description=(
+                "Optional details, including duration if relevant, e.g. "
+                "'lasting 2 hours'"
+            ),
         )
         async def schedule(
             interaction: discord.Interaction,
