@@ -6,6 +6,7 @@ from .AsyncPuttable import *
 from .AsyncGettable import *
 from .Connectable import *
 from .Schedulable import *
+from .Dispatcher import *
 from .AsyncQueue import *
 from .JSONSchema import *
 from .Replyable import *

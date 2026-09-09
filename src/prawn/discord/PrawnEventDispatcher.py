@@ -8,16 +8,16 @@ from typing import Protocol
 import discord
 
 from prawn.discord.PrawnEvent import (
-    Ask,
     PrawnEvent,
-    Remind,
-    Schedule,
     Summarize,
+    Schedule,
+    Remind,
+    Ask,
 )
-from prawn.protocols import Replyable, Schedulable, Sendable
+from prawn.protocols import Replyable, Schedulable, Sendable, Dispatcher
 
 
-class PrawnEventDispatcher:
+class PrawnEventDispatcher(Dispatcher[PrawnEvent]):
     class SummarizeDelegate(Protocol):
         async def summarize(
             self,
