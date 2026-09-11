@@ -4,10 +4,9 @@
 __all__ = ("AbstractCommandBuilder",)
 
 from abc import ABC, abstractmethod
+from collections.abc import Awaitable, Callable
 
 from discord.app_commands import CommandTree
-
-from prawn.protocols import AsyncPuttable
 
 
 class AbstractCommandBuilder[Event](ABC):
@@ -15,6 +14,6 @@ class AbstractCommandBuilder[Event](ABC):
     @abstractmethod
     def build(
         command_tree: CommandTree,
-        event_queue: AsyncPuttable[Event],
+        handler: Callable[[Event], Awaitable[None]],
     ) -> None:
         raise NotImplementedError

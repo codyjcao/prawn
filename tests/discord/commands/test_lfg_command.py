@@ -13,7 +13,7 @@ from tests.conftest import make_discord_interaction, make_slash_command
 
 
 def make_lfg_command(queue):
-    return make_slash_command(LFGCommandBuilder, "lfg", queue)
+    return make_slash_command(LFGCommandBuilder, "lfg", queue.put)
 
 
 def test_render_invite_text_includes_game_and_players():

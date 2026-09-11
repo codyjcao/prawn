@@ -10,10 +10,10 @@ from prawn.tools import MCPToolMap
 from prawn.protocols import Replyable
 from prawn.sessions import LanguageModelSession
 from prawn.discord.PrawnEvent import Ask
-from prawn.discord.PrawnEventDispatcher import PrawnEventDispatcher
+from prawn.discord.DiscordEventDispatcher import DiscordEventDispatcher
 
 
-class ConcreteAskDelegate(PrawnEventDispatcher.AskDelegate):
+class ConcreteAskDelegate(DiscordEventDispatcher.AskDelegate):
     MODE_PROMPTS = {
         Ask.Request.Mode.LOL: (
             "Utilize the tools provided to assist with League of Legends "

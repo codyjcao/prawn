@@ -3,8 +3,8 @@
 
 from .adapters import *
 from .PrawnBot import *
-from .PrawnEvent import *
+from .DiscordEvent import *
 from .DiscordSessionFactory import *
 from .delegates import *
-from .PrawnEventSource import *
-from .PrawnEventDispatcher import *
+from .DiscordEventRegistrar import *
+from .DiscordEventDispatcher import *

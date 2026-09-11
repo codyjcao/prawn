@@ -3,22 +3,22 @@
 
 __all__ = ("SummarizeCommandBuilder",)
 
+from collections.abc import Awaitable, Callable
+
 import discord
 from discord import app_commands
 from discord.app_commands import CommandTree
 
-from prawn.protocols import AsyncPuttable
-
-from prawn.discord.PrawnEvent import PrawnEvent, Summarize
+from prawn.discord.DiscordEvent import DiscordEvent, Summarize
 
 from .AbstractCommandBuilder import AbstractCommandBuilder
 
 
-class SummarizeCommandBuilder(AbstractCommandBuilder[PrawnEvent]):
+class SummarizeCommandBuilder(AbstractCommandBuilder[DiscordEvent]):
     @staticmethod
     def build(
         command_tree: CommandTree,
-        event_queue: AsyncPuttable[PrawnEvent],
+        handler: Callable[[DiscordEvent], Awaitable[None]],
     ) -> None:
         @command_tree.command(
             name="summarize",
@@ -34,7 +34,7 @@ class SummarizeCommandBuilder(AbstractCommandBuilder[PrawnEvent]):
             timeframe: str | None = None,
         ) -> None:
             await interaction.response.defer()
-            event = PrawnEvent.SUMMARIZE(
+            event = DiscordEvent.SUMMARIZE(
                 Summarize.Payload(interaction, timeframe)
             )
-            await event_queue.put(event)
+            await handler(event)

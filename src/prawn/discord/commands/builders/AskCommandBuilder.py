@@ -3,22 +3,22 @@
 
 __all__ = ("AskCommandBuilder",)
 
+from collections.abc import Awaitable, Callable
+
 import discord
 from discord import app_commands
 from discord.app_commands import CommandTree
 
-from prawn.protocols import AsyncPuttable
-
-from prawn.discord.PrawnEvent import Ask, PrawnEvent
+from prawn.discord.DiscordEvent import Ask, DiscordEvent
 
 from .AbstractCommandBuilder import AbstractCommandBuilder
 
 
-class AskCommandBuilder(AbstractCommandBuilder[PrawnEvent]):
+class AskCommandBuilder(AbstractCommandBuilder[DiscordEvent]):
     @staticmethod
     def build(
         command_tree: CommandTree,
-        event_queue: AsyncPuttable[PrawnEvent]
+        handler: Callable[[DiscordEvent], Awaitable[None]],
     ) -> None:
         @command_tree.command(
             name="ask", description="Ask the bot something"
@@ -37,7 +37,7 @@ class AskCommandBuilder(AbstractCommandBuilder[PrawnEvent]):
             mode: Ask.Request.Mode = Ask.Request.Mode.GENERAL,
         ) -> None:
             await interaction.response.defer()
-            event = PrawnEvent.ASK(
+            event = DiscordEvent.ASK(
                 Ask.Payload(interaction, Ask.Request(question, mode))
             )
-            await event_queue.put(event)
+            await handler(event)

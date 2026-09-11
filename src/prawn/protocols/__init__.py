@@ -1,11 +1,12 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from .ScheduledEventCreator import *
 from .HistoryFetchable import *
 from .AsyncPuttable import *
 from .AsyncGettable import *
 from .Connectable import *
-from .ScheduledEventCreator import *
+from .repositories import *
 from .Dispatcher import *
 from .AsyncQueue import *
 from .JSONSchema import *

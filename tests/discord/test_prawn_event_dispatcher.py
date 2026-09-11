@@ -4,14 +4,14 @@
 from unittest.mock import AsyncMock, MagicMock
 
 from prawn.discord.adapters import InteractionBackedReplyable
-from prawn.discord.PrawnEvent import (
+from prawn.discord.DiscordEvent import (
     Ask,
-    PrawnEvent,
+    DiscordEvent,
     Remind,
     ScheduleEvent,
     Summarize,
 )
-from prawn.discord.PrawnEventDispatcher import PrawnEventDispatcher
+from prawn.discord.DiscordEventDispatcher import DiscordEventDispatcher
 from tests.conftest import make_discord_interaction
 
 
@@ -30,7 +30,7 @@ def make_dispatcher():
         interaction
     )
     sendable_factory = MagicMock(return_value=MagicMock())
-    dispatcher = PrawnEventDispatcher(
+    dispatcher = DiscordEventDispatcher(
         summarize,
         ask,
         remind,
@@ -54,7 +54,7 @@ async def test_dispatches_summarize_with_reply_target():
     interaction = make_discord_interaction()
 
     await dispatcher.dispatch(
-        PrawnEvent.SUMMARIZE(Summarize.Payload(interaction, "2 hours"))
+        DiscordEvent.SUMMARIZE(Summarize.Payload(interaction, "2 hours"))
     )
 
     channel_id, timeframe, reply_target = summarize.summarize.await_args.args
@@ -70,7 +70,7 @@ async def test_dispatches_ask_with_reply_target():
     request = Ask.Request("hello", Ask.Request.Mode.GENERAL)
 
     await dispatcher.dispatch(
-        PrawnEvent.ASK(Ask.Payload(interaction, request))
+        DiscordEvent.ASK(Ask.Payload(interaction, request))
     )
 
     dispatched_request, reply_target = ask.ask.await_args.args
@@ -90,7 +90,7 @@ async def test_dispatches_schedule_with_acknowledgement_target():
     )
 
     await dispatcher.dispatch(
-        PrawnEvent.SCHEDULE(ScheduleEvent.Payload(interaction, request))
+        DiscordEvent.SCHEDULE(ScheduleEvent.Payload(interaction, request))
     )
 
     target, dispatched_request, reply_target = (
@@ -108,7 +108,7 @@ async def test_dispatches_remind_with_acknowledgement_target():
     request = Remind.Request("take a break", "in 10 minutes", None)
 
     await dispatcher.dispatch(
-        PrawnEvent.REMIND(Remind.Payload(interaction, request))
+        DiscordEvent.REMIND(Remind.Payload(interaction, request))
     )
 
     channel_id, creator_id, dispatched_request, reply_target = (
@@ -125,7 +125,7 @@ async def test_dispatches_reminder_delivery_without_an_interaction():
     dispatcher, _, _, remind, *_ = make_dispatcher()
 
     await dispatcher.dispatch(
-        PrawnEvent.REMIND_DELIVER(
+        DiscordEvent.REMIND_DELIVER(
             Remind.DeliverPayload(777, 222, "take a break")
         )
     )
