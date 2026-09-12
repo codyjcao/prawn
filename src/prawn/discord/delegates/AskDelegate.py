@@ -3,13 +3,13 @@
 
 __all__ = ("ConcreteAskDelegate",)
 
-from collections.abc import Mapping
+from typing import Mapping
 
 from prawn.primitives import LanguageModel
 from prawn.tools import MCPToolMap
 from prawn.protocols import Replyable
 from prawn.sessions import LanguageModelSession
-from prawn.discord.PrawnEvent import Ask
+from prawn.discord.DiscordEvent import Ask
 from prawn.discord.DiscordEventDispatcher import DiscordEventDispatcher
 
 

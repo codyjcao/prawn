@@ -149,4 +149,6 @@ class DiscordEventDispatcher(Dispatcher[DiscordEvent]):
                 )
 
             case _:
-                raise NotImplementedError("Unsupported Discord event")
+                raise NotImplementedError(
+                    "Unsupported Discord event for the dispatcher"
+                )

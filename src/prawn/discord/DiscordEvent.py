@@ -141,6 +141,7 @@ class DiscordEvent(TaggedEnum):
     SCHEDULE = ScheduleEvent.Payload
     REMIND = Remind.Payload
     REMIND_DELIVER = Remind.DeliverPayload
+    LFG_ = LFG.Payload
 
     @property
     def channel_id(self) -> int:

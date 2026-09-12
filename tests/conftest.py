@@ -12,7 +12,6 @@ from discord.ext import commands
 
 from prawn.primitives import LanguageModel
 
-
 def make_slash_command(builder, name: str, handler):
     bot = commands.Bot(
         command_prefix="", intents=discord.Intents.none()
@@ -63,7 +62,7 @@ class StubLanguageModel:
         return [item], None
 
 
-class FakeTool:
+class FakeTool(LanguageModel.Tool):
     def __init__(self, name: str):
         self._name = name
 
