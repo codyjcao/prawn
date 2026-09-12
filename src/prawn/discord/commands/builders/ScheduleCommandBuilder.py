@@ -3,21 +3,22 @@
 
 __all__ = ("ScheduleCommandBuilder",)
 
+from collections.abc import Awaitable, Callable
+
 import discord
 from discord import app_commands
 from discord.app_commands import CommandTree
 
-from prawn.protocols import AsyncPuttable
-from prawn.discord.PrawnEvent import PrawnEvent, ScheduleEvent
+from prawn.discord.DiscordEvent import DiscordEvent, ScheduleEvent
 
 from .AbstractCommandBuilder import AbstractCommandBuilder
 
 
-class ScheduleCommandBuilder(AbstractCommandBuilder[PrawnEvent]):
+class ScheduleCommandBuilder(AbstractCommandBuilder[DiscordEvent]):
     @staticmethod
     def build(
         command_tree: CommandTree,
-        event_queue: AsyncPuttable[PrawnEvent],
+        handler: Callable[[DiscordEvent], Awaitable[None]],
     ) -> None:
         @command_tree.command(
             name="schedule", description="Schedule an event"
@@ -73,7 +74,7 @@ class ScheduleCommandBuilder(AbstractCommandBuilder[PrawnEvent]):
                 return
 
             await interaction.response.defer()
-            event = PrawnEvent.SCHEDULE(
+            event = DiscordEvent.SCHEDULE(
                 ScheduleEvent.Payload(
                     interaction,
                     ScheduleEvent.Request(
@@ -81,4 +82,4 @@ class ScheduleCommandBuilder(AbstractCommandBuilder[PrawnEvent]):
                     ),
                 )
             )
-            await event_queue.put(event)
+            await handler(event)

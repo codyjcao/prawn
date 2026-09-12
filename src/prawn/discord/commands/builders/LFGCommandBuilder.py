@@ -1,42 +1,24 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-__all__ = (
-    "LFGCommand",
-    "LFGCommandBuilder",
-    "LFGRequest",
-    "render_invite_text",
-)
+__all__ = ("LFGCommandBuilder",)
 
-from typing import NamedTuple
+from collections.abc import Awaitable, Callable
+
 import discord
 from discord import app_commands
 from discord.app_commands import CommandTree
 
-from prawn.protocols import AsyncPuttable
+from prawn.discord.DiscordEvent import LFG
 
 from .AbstractCommandBuilder import AbstractCommandBuilder
 
 
-class LFGRequest(NamedTuple):
-    game: str
-    players: int
-    note: str | None
-    wait_minutes: int | None
-
-
-class LFGCommand(NamedTuple):
-    """Dormant command output retained until LFG is reintroduced."""
-
-    interaction: discord.Interaction
-    request: LFGRequest
-
-
-class LFGCommandBuilder(AbstractCommandBuilder[LFGCommand]):
+class LFGCommandBuilder(AbstractCommandBuilder[LFG.Payload]):
     @staticmethod
     def build(
         command_tree: CommandTree,
-        event_queue: AsyncPuttable[LFGCommand],
+        handler: Callable[[LFG.Payload], Awaitable[None]],
     ) -> None:
         @command_tree.command(
             name="lfg", description="Look for a group to play a game"
@@ -72,16 +54,8 @@ class LFGCommandBuilder(AbstractCommandBuilder[LFGCommand]):
                 return
 
             await interaction.response.defer()
-            event = LFGCommand(
+            payload = LFG.Payload(
                 interaction,
-                LFGRequest(game, players, note, wait_minutes),
+                LFG.Request(game, players, note, wait_minutes),
             )
-            await event_queue.put(event)
-
-
-def render_invite_text(game: str, players: int, note: str | None) -> str:
-    text = (f"Looking for **{players}** for "
-            f"**{game}** — react with 👍 to join!")
-    if note is not None:
-        text += f"\n{note}"
-    return text
+            await handler(payload)

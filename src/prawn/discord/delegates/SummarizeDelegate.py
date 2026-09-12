@@ -11,14 +11,14 @@ from prawn.discord.adapters import (
     ChannelBackedHistoryFetchable,
     MessageableChannelFetcher,
 )
-from prawn.discord.PrawnEventDispatcher import PrawnEventDispatcher
+from prawn.discord.DiscordEventDispatcher import DiscordEventDispatcher
 from prawn.primitives import LanguageModel
 from prawn.protocols import Replyable
 from prawn.sessions import LanguageModelSession
 from prawn.tools import FetchMessageHistoryTool
 
 
-class ConcreteSummarizeDelegate(PrawnEventDispatcher.SummarizeDelegate):
+class ConcreteSummarizeDelegate(DiscordEventDispatcher.SummarizeDelegate):
     def __init__(
         self,
         session: LanguageModelSession,

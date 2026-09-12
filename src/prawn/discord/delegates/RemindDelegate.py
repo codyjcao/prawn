@@ -9,8 +9,8 @@ from datetime import datetime, timezone
 import discord
 
 from prawn.sessions import LanguageModelSession
-from prawn.discord.PrawnEvent import Remind, PrawnEvent
-from prawn.discord.PrawnEventDispatcher import PrawnEventDispatcher
+from prawn.discord.DiscordEvent import Remind, DiscordEvent
+from prawn.discord.DiscordEventDispatcher import DiscordEventDispatcher
 from prawn.protocols import EventTimer, Replyable, Sendable
 
 
@@ -20,7 +20,7 @@ class ReminderOutput:
     remind_at: datetime
 
 
-class ConcreteRemindDelegate(PrawnEventDispatcher.RemindDelegate):
+class ConcreteRemindDelegate(DiscordEventDispatcher.RemindDelegate):
     PROMPT = (
         "Resolve this reminder request into an absolute reminder time. "
         "The current time is {current_time}. "
@@ -37,7 +37,7 @@ class ConcreteRemindDelegate(PrawnEventDispatcher.RemindDelegate):
     def __init__(
         self,
         session: LanguageModelSession,
-        event_timer: EventTimer[PrawnEvent],
+        event_timer: EventTimer[DiscordEvent],
     ):
         self.__session = session
         self.__event_timer = event_timer
@@ -62,7 +62,7 @@ class ConcreteRemindDelegate(PrawnEventDispatcher.RemindDelegate):
 
         await self.__event_timer.enqueue_at(
             output.remind_at,
-            PrawnEvent.REMIND_DELIVER(
+            DiscordEvent.REMIND_DELIVER(
                 Remind.DeliverPayload(
                     channel_id,
                     creator_id,

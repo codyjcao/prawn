@@ -1,14 +1,14 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-__all__ = ("PrawnEventDispatcher",)
+__all__ = ("DiscordEventDispatcher",)
 
 from typing import Protocol
 
 import discord
 
-from prawn.discord.PrawnEvent import (
-    PrawnEvent,
+from prawn.discord.DiscordEvent import (
+    DiscordEvent,
     Summarize,
     ScheduleEvent,
     Remind,
@@ -22,7 +22,7 @@ from prawn.protocols import (
 )
 
 
-class PrawnEventDispatcher(Dispatcher[PrawnEvent]):
+class DiscordEventDispatcher(Dispatcher[DiscordEvent]):
     class SummarizeDelegate(Protocol):
         async def summarize(
             self,
@@ -91,10 +91,10 @@ class PrawnEventDispatcher(Dispatcher[PrawnEvent]):
         self.__replyable_factory = replyable_factory
         self.__sendable_factory = sendable_factory
 
-    async def dispatch(self, event: PrawnEvent) -> None:
+    async def dispatch(self, event: DiscordEvent) -> None:
         match event:
-            case PrawnEvent(
-                kind=PrawnEvent.SUMMARIZE,
+            case DiscordEvent(
+                kind=DiscordEvent.SUMMARIZE,
                 payload=payload,
             ):
                 assert isinstance(payload, Summarize.Payload)
@@ -104,8 +104,8 @@ class PrawnEventDispatcher(Dispatcher[PrawnEvent]):
                     self.__replyable_factory(payload.interaction),
                 )
 
-            case PrawnEvent(
-                kind=PrawnEvent.ASK,
+            case DiscordEvent(
+                kind=DiscordEvent.ASK,
                 payload=payload,
             ):
                 assert isinstance(payload, Ask.Payload)
@@ -114,8 +114,8 @@ class PrawnEventDispatcher(Dispatcher[PrawnEvent]):
                     self.__replyable_factory(payload.interaction),
                 )
 
-            case PrawnEvent(
-                kind=PrawnEvent.SCHEDULE,
+            case DiscordEvent(
+                kind=DiscordEvent.SCHEDULE,
                 payload=payload,
             ):
                 assert isinstance(payload, ScheduleEvent.Payload)
@@ -125,8 +125,8 @@ class PrawnEventDispatcher(Dispatcher[PrawnEvent]):
                     self.__replyable_factory(payload.interaction),
                 )
 
-            case PrawnEvent(
-                kind=PrawnEvent.REMIND,
+            case DiscordEvent(
+                kind=DiscordEvent.REMIND,
                 payload=payload,
             ):
                 assert isinstance(payload, Remind.Payload)
@@ -137,8 +137,8 @@ class PrawnEventDispatcher(Dispatcher[PrawnEvent]):
                     self.__replyable_factory(payload.interaction),
                 )
 
-            case PrawnEvent(
-                kind=PrawnEvent.REMIND_DELIVER,
+            case DiscordEvent(
+                kind=DiscordEvent.REMIND_DELIVER,
                 payload=payload,
             ):
                 assert isinstance(payload, Remind.DeliverPayload)
@@ -149,4 +149,6 @@ class PrawnEventDispatcher(Dispatcher[PrawnEvent]):
                 )
 
             case _:
-                raise NotImplementedError("Unsupported Discord event")
+                raise NotImplementedError(
+                    "Unsupported Discord event for the dispatcher"
+                )

@@ -3,9 +3,9 @@
 
 import pytest
 
-from prawn.discord.PrawnEvent import (
+from prawn.discord.DiscordEvent import (
     Ask,
-    PrawnEvent,
+    DiscordEvent,
     Remind,
     ScheduleEvent,
     Summarize,
@@ -17,15 +17,15 @@ def test_interaction_backed_variants_expose_their_channel_id():
     interaction = make_discord_interaction()
     request = Ask.Request("what do you think?", Ask.Request.Mode.GENERAL)
 
-    event = PrawnEvent.ASK(Ask.Payload(interaction, request))
+    event = DiscordEvent.ASK(Ask.Payload(interaction, request))
 
-    assert event.kind is PrawnEvent.ASK
+    assert event.kind is DiscordEvent.ASK
     assert event.payload == Ask.Payload(interaction, request)
     assert event.channel_id == interaction.channel_id
 
 
 def test_delivery_variant_exposes_its_channel_id():
-    event = PrawnEvent.REMIND_DELIVER(
+    event = DiscordEvent.REMIND_DELIVER(
         Remind.DeliverPayload(
             channel_id=777,
             creator_id=222,
@@ -33,7 +33,7 @@ def test_delivery_variant_exposes_its_channel_id():
         )
     )
 
-    assert event.kind is PrawnEvent.REMIND_DELIVER
+    assert event.kind is DiscordEvent.REMIND_DELIVER
     assert event.channel_id == 777
 
 
@@ -41,14 +41,14 @@ def test_payload_shapes_require_interactions_for_user_commands():
     interaction = make_discord_interaction()
 
     events = (
-        PrawnEvent.SUMMARIZE(Summarize.Payload(interaction, None)),
-        PrawnEvent.ASK(
+        DiscordEvent.SUMMARIZE(Summarize.Payload(interaction, None)),
+        DiscordEvent.ASK(
             Ask.Payload(
                 interaction,
                 Ask.Request("hello", Ask.Request.Mode.GENERAL),
             )
         ),
-        PrawnEvent.SCHEDULE(
+        DiscordEvent.SCHEDULE(
             ScheduleEvent.Payload(
                 interaction,
                 ScheduleEvent.Request(
@@ -59,7 +59,7 @@ def test_payload_shapes_require_interactions_for_user_commands():
                 ),
             )
         ),
-        PrawnEvent.REMIND(
+        DiscordEvent.REMIND(
             Remind.Payload(
                 interaction,
                 Remind.Request("take a break", "in 10 minutes", None),
@@ -72,7 +72,7 @@ def test_payload_shapes_require_interactions_for_user_commands():
 
 def test_channel_id_rejects_an_interaction_without_a_channel():
     interaction = make_discord_interaction(channel=None)
-    event = PrawnEvent.SUMMARIZE(Summarize.Payload(interaction, None))
+    event = DiscordEvent.SUMMARIZE(Summarize.Payload(interaction, None))
 
     with pytest.raises(ValueError, match="no channel id"):
         _ = event.channel_id

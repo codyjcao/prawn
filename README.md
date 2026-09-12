@@ -28,7 +28,7 @@ crashed handler can't stall another.
   independent queues, each drained by its own worker. A failing handler
   logs and keeps its partition alive rather than taking down the bot.
   Responses also support self-scheduling for delayed reminder delivery.
-- **Routing** (`PrawnEventDispatcher`) — dispatches typed Discord events
+- **Routing** (`DiscordEventDispatcher`) — dispatches typed Discord events
   to per-feature delegates and supplies the Discord capabilities each
   operation requires.
 - **Language models** (`LanguageModelPrimitives`) — a pluggable
@@ -38,7 +38,7 @@ crashed handler can't stall another.
 - **MCP tools** (`prawn.tools.mcp`) — a Model Context Protocol client
   supporting both stdio and HTTP transports, used to expose external
   tool calls (e.g. game-stat lookups) to the language model.
-- **Discord adapters** — thin wrappers (`PrawnEventSource`,
+- **Discord adapters** — thin wrappers (`DiscordEventRegistrar`,
   `MessageableChannelFetcher`) that translate
   between `discord.py` and the bot's internal event/response types,
   keeping the core logic testable without a live Discord connection.

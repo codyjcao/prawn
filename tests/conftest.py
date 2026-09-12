@@ -12,12 +12,11 @@ from discord.ext import commands
 
 from prawn.primitives import LanguageModel
 
-
-def make_slash_command(builder, name: str, event_queue):
+def make_slash_command(builder, name: str, handler):
     bot = commands.Bot(
         command_prefix="", intents=discord.Intents.none()
     )
-    builder.build(bot.tree, event_queue)
+    builder.build(bot.tree, handler)
     command = bot.tree.get_command(name)
     assert command is not None
     return command.callback
@@ -63,7 +62,7 @@ class StubLanguageModel:
         return [item], None
 
 
-class FakeTool:
+class FakeTool(LanguageModel.Tool):
     def __init__(self, name: str):
         self._name = name
 
@@ -231,7 +230,7 @@ def make_discord_channel(messages: list) -> MagicMock:
 
 def make_discord_bot(channel=_UNSET) -> MagicMock:
     """A discord.ext.commands.Bot-shaped fake, injected into
-    PrawnEventRouter so it can fetch_channel/fetch_guild as needed
+    DiscordEventRouter so it can fetch_channel/fetch_guild as needed
     instead of holding onto live objects."""
     bot = MagicMock()
     resolved_channel = make_discord_channel([]) if channel is _UNSET else channel

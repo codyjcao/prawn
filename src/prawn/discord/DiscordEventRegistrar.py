@@ -1,37 +1,34 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-__all__ = ("PrawnEventSource",)
+__all__ = ("DiscordEventRegistrar",)
 
-from typing import AsyncIterable, AsyncIterator
+from collections.abc import Awaitable, Callable
 
 from discord.ext import commands
 
-from prawn.protocols import AsyncQueue
-
 from .commands import (
     AskCommandBuilder,
+    LFGCommandBuilder,
     RemindCommandBuilder,
     ScheduleCommandBuilder,
     SummarizeCommandBuilder,
 )
-from .PrawnEvent import PrawnEvent
+from .DiscordEvent import DiscordEvent, LFG
 
 
-class PrawnEventSource(AsyncIterable[PrawnEvent]):
-    """Registers Discord inputs and exposes them as an async event stream."""
+class DiscordEventRegistrar:
+    """Registers Discord inputs with an asynchronous event handler."""
 
     def __init__(
         self,
         bot: commands.Bot,
-        event_queue: AsyncQueue[PrawnEvent],
+        handler: Callable[[DiscordEvent], Awaitable[None]],
+        lfg_handler: Callable[[LFG.Payload], Awaitable[None]],
     ):
-        self.__event_queue = event_queue
+        self.__handler = handler
+        self.__lfg_handler = lfg_handler
         self.__register_handlers(bot)
-
-    async def __aiter__(self) -> AsyncIterator[PrawnEvent]:
-        while True:
-            yield await self.__event_queue.get()
 
     def __register_handlers(self, bot: commands.Bot) -> None:
         command_builders = (
@@ -41,4 +38,6 @@ class PrawnEventSource(AsyncIterable[PrawnEvent]):
             RemindCommandBuilder,
         )
         for command_builder in command_builders:
-            command_builder.build(bot.tree, self.__event_queue)
+            command_builder.build(bot.tree, self.__handler)
+
+        LFGCommandBuilder.build(bot.tree, self.__lfg_handler)

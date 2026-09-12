@@ -3,7 +3,8 @@
 
 __all__ = (
     "Ask",
-    "PrawnEvent",
+    "DiscordEvent",
+    "LFG",
     "Remind",
     "ScheduleEvent",
     "Summarize",
@@ -109,7 +110,30 @@ class Remind:
         message: str
 
 
-class PrawnEvent(TaggedEnum):
+class LFG:
+    """ 
+    Not included in the DiscordEvent union as it will be serviced directly 
+    """
+    class Request(NamedTuple):
+        game: str
+        players: int
+        note: str | None
+        wait_minutes: int | None
+
+    class Payload(NamedTuple):
+        interaction: discord.Interaction
+        request: LFG.Request
+
+        @property
+        def channel_id(self) -> int:
+            return _interaction_channel_id(self.interaction)
+
+        @property
+        def creator_id(self) -> int:
+            return self.interaction.user.id
+
+
+class DiscordEvent(TaggedEnum):
     """An inbound Discord event whose tag determines its complete shape."""
 
     SUMMARIZE = Summarize.Payload
@@ -117,6 +141,7 @@ class PrawnEvent(TaggedEnum):
     SCHEDULE = ScheduleEvent.Payload
     REMIND = Remind.Payload
     REMIND_DELIVER = Remind.DeliverPayload
+    LFG_ = LFG.Payload
 
     @property
     def channel_id(self) -> int:

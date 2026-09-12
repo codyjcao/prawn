@@ -10,7 +10,7 @@ from prawn.discord.delegates.RemindDelegate import (
     ConcreteRemindDelegate,
     ReminderOutput,
 )
-from prawn.discord.PrawnEvent import PrawnEvent, Remind
+from prawn.discord.DiscordEvent import DiscordEvent, Remind
 
 
 def make_delegate(reminder_output: ReminderOutput):
@@ -49,7 +49,7 @@ async def test_schedules_delivery_and_acknowledges_resolved_time():
 
     scheduled_at, event = event_timer.enqueue_at.await_args.args
     assert scheduled_at == remind_at
-    assert event.kind is PrawnEvent.REMIND_DELIVER
+    assert event.kind is DiscordEvent.REMIND_DELIVER
     assert event.payload == Remind.DeliverPayload(
         777,
         222,
