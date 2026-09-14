@@ -3,17 +3,21 @@
 
 __all__ = ("DiscordEventRegistrar",)
 
+import logging
 from typing import Awaitable, Callable
 
 from discord.ext import commands
 
 from .commands.builders import (
     AskCommandBuilder,
+    LFGCommandBuilder,
     RemindCommandBuilder,
     ScheduleCommandBuilder,
     SummarizeCommandBuilder,
 )
 from .DiscordEvent import DiscordEvent
+
+logger = logging.getLogger(__name__)
 
 
 class DiscordEventRegistrar:
@@ -33,6 +37,13 @@ class DiscordEventRegistrar:
             AskCommandBuilder,
             ScheduleCommandBuilder,
             RemindCommandBuilder,
+            LFGCommandBuilder,
         )
         for command_builder in command_builders:
             command_builder.build(bot.tree, self.__handler)
+        logger.info(
+            "Registered Discord commands commands=%s",
+            ",".join(
+                command.name for command in bot.tree.get_commands()
+            ),
+        )

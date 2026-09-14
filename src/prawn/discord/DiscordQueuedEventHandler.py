@@ -3,6 +3,7 @@
 
 __all__ = ("DiscordQueuedEventHandler",)
 
+import logging
 from typing import Protocol
 
 import discord
@@ -15,6 +16,8 @@ from prawn.discord.DiscordEvent import (
     Summarize,
 )
 from prawn.protocols import Replyable, ScheduledEventCreator, Sendable
+
+logger = logging.getLogger(__name__)
 
 
 class DiscordQueuedEventHandler:
@@ -88,6 +91,7 @@ class DiscordQueuedEventHandler:
         self.__sendable_factory = sendable_factory
 
     async def handle(self, event: DiscordEvent) -> None:
+        logger.debug("Handling queued Discord event kind=%s", event.kind)
         match event:
             case DiscordEvent(
                 kind=DiscordEvent.SUMMARIZE,

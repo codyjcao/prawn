@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 from .adapters import *
-from .PrawnBot import *
+from .PrawnClient import *
 from .DiscordEvent import *
 from .DiscordSessionFactory import *
 from .delegates import *

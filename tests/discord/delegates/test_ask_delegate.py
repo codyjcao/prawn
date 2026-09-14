@@ -22,10 +22,15 @@ def make_reply_target():
     return target
 
 
+def make_session_factory(session):
+    return MagicMock(return_value=session)
+
+
 async def test_general_ask_uses_no_mode_tools():
     session = make_session()
     reply_target = make_reply_target()
-    delegate = ConcreteAskDelegate(session, {})
+    session_factory = make_session_factory(session)
+    delegate = ConcreteAskDelegate(session_factory, {})
 
     await delegate.ask(
         Ask.Request("How are you?", Ask.Request.Mode.GENERAL),
@@ -38,14 +43,16 @@ async def test_general_ask_uses_no_mode_tools():
         tools=None,
     )
     reply_target.reply.assert_awaited_once_with("answer")
+    session_factory.assert_called_once_with()
 
 
 async def test_specialized_ask_adds_prompt_and_tool_map():
     session = make_session("specialized answer")
     reply_target = make_reply_target()
     tool_map = FakeToolMap("lookup_player")
+    session_factory = make_session_factory(session)
     delegate = ConcreteAskDelegate(
-        session,
+        session_factory,
         {Ask.Request.Mode.LOL: tool_map},
     )
 
@@ -66,3 +73,21 @@ async def test_specialized_ask_adds_prompt_and_tool_map():
         tools=tool_map.tools,
     )
     reply_target.reply.assert_awaited_once_with("specialized answer")
+    session_factory.assert_called_once_with()
+
+
+async def test_each_ask_uses_a_fresh_session():
+    first_session = make_session("first")
+    second_session = make_session("second")
+    session_factory = MagicMock(
+        side_effect=(first_session, second_session)
+    )
+    delegate = ConcreteAskDelegate(session_factory, {})
+    request = Ask.Request("How are you?", Ask.Request.Mode.GENERAL)
+
+    await delegate.ask(request, make_reply_target())
+    await delegate.ask(request, make_reply_target())
+
+    assert session_factory.call_count == 2
+    first_session.input.assert_awaited_once_with("How are you?")
+    second_session.input.assert_awaited_once_with("How are you?")

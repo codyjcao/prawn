@@ -3,15 +3,18 @@
 
 __all__ = ("ConcreteScheduleEventDelegate",)
 
+import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 import discord
 
 from prawn.discord.DiscordEvent import ScheduleEvent
+from prawn.discord.DiscordSessionFactory import DiscordSessionFactory
 from prawn.discord.DiscordQueuedEventHandler import DiscordQueuedEventHandler
 from prawn.protocols import Replyable, ScheduledEventCreator
-from prawn.sessions import LanguageModelSession
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -34,8 +37,8 @@ class ConcreteScheduleEventDelegate(
         "specifies a duration, use 60 minutes."
     )
 
-    def __init__(self, session: LanguageModelSession):
-        self.__session = session
+    def __init__(self, session_factory: DiscordSessionFactory):
+        self.__session_factory = session_factory
 
     async def schedule_event(
         self,
@@ -45,17 +48,25 @@ class ConcreteScheduleEventDelegate(
         request: ScheduleEvent.Request,
         reply_target: Replyable,
     ) -> None:
+        session = self.__session_factory()
         current_time = datetime.now(timezone.utc)
-        await self.__session.input(
+        await session.input(
             self.PROMPT.format(
                 current_time=current_time.isoformat(),
                 when=request.when,
                 description=request.description or "(none provided)",
             )
         )
-        output = await self.__session.output(ScheduledEventTiming)
+        output = await session.output(ScheduledEventTiming)
         start_time = output.start_time
         duration = timedelta(minutes=output.duration_minutes)
+        logger.info(
+            "Resolved scheduled event start_time=%s duration_minutes=%d "
+            "location_type=%s",
+            start_time.isoformat(),
+            output.duration_minutes,
+            request.location.kind,
+        )
 
         await scheduled_event_creator.create_scheduled_event(
             request.what,
@@ -68,4 +79,8 @@ class ConcreteScheduleEventDelegate(
         formatted_start_time = discord.utils.format_dt(start_time, style="f")
         await reply_target.reply(
             f"Scheduled **{request.what}** for {formatted_start_time}."
+        )
+        logger.info(
+            "Created scheduled event start_time=%s",
+            start_time.isoformat(),
         )

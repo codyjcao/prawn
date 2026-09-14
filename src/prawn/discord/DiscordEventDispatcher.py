@@ -3,12 +3,15 @@
 
 __all__ = ("DiscordEventDispatcher",)
 
+import logging
 from collections.abc import Awaitable, Callable
 
 from prawn.event_workers import EventWorkerPool
 from prawn.protocols import AsyncQueue, AsyncRunnable, Dispatcher
 
 from .DiscordEvent import DiscordEvent, LFG
+
+logger = logging.getLogger(__name__)
 
 
 class DiscordEventDispatcher(
@@ -40,8 +43,16 @@ class DiscordEventDispatcher(
                 payload=payload,
             ):
                 assert isinstance(payload, LFG.Payload)
+                logger.debug(
+                    "Routing Discord event kind=%s directly",
+                    event.kind,
+                )
                 await self.__lfg_handler(payload)
             case _:
+                logger.debug(
+                    "Routing Discord event kind=%s to worker queue",
+                    event.kind,
+                )
                 await self.__event_queue.put(event)
 
     async def run(self) -> None:

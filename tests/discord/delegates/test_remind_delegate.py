@@ -19,16 +19,17 @@ def make_delegate(reminder_output: ReminderOutput):
     session.output = AsyncMock(return_value=reminder_output)
     event_timer = MagicMock()
     event_timer.enqueue_at = AsyncMock()
+    session_factory = MagicMock(return_value=session)
     delegate = ConcreteRemindDelegate(
-        session,
+        session_factory,
         event_timer,
     )
-    return delegate, session, event_timer
+    return delegate, session, session_factory, event_timer
 
 
 async def test_schedules_delivery_and_acknowledges_resolved_time():
     remind_at = datetime(2026, 9, 10, 16, 30, tzinfo=timezone.utc)
-    delegate, session, event_timer = make_delegate(
+    delegate, session, session_factory, event_timer = make_delegate(
         ReminderOutput("take a break", remind_at)
     )
     reply_target = MagicMock()
@@ -59,10 +60,11 @@ async def test_schedules_delivery_and_acknowledges_resolved_time():
     reply_target.reply.assert_awaited_once_with(
         f'I\'ll remind you about "take a break" at {formatted_time}.'
     )
+    session_factory.assert_called_once_with()
 
 
 async def test_delivers_reminder_with_creator_mention():
-    delegate, _, _ = make_delegate(
+    delegate, _, session_factory, _ = make_delegate(
         ReminderOutput(
             "take a break",
             datetime(2026, 9, 10, tzinfo=timezone.utc),
@@ -74,3 +76,4 @@ async def test_delivers_reminder_with_creator_mention():
     await delegate.deliver_reminder("take a break", channel, 222)
 
     channel.send.assert_awaited_once_with("<@222> take a break")
+    session_factory.assert_not_called()
