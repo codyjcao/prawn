@@ -12,8 +12,10 @@ dependencies = [
     "discord-py>=2.7.1",
     "mcp[cli]==1.29.0",
     "openai>=2.41.1",
+    "psycopg[binary]>=3.3.5",
     "pydantic>=2.13.4",
     "python-dotenv>=1.2.2",
+    "requests>=2.34.2",
     "tagged-enum>=1.0.0",
 ]
 
