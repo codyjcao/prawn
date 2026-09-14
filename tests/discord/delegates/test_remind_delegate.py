@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import discord
 
-from prawn.discord.delegates.RemindDelegate import (
+from prawn.discord.delegates.ConcreteRemindDelegate import (
     ConcreteRemindDelegate,
     ReminderOutput,
 )

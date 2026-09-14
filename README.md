@@ -2,11 +2,10 @@
 
 Bespoke Discord assistant bot for the _Shrimp Gang_.
 
-Prawn is an async, LLM-powered Discord bot built around a generic
-event-routing core. Slash commands and gateway events (reactions,
-scheduled deliveries) flow through a single partitioned pipeline that
-keeps per-channel processing isolated, so one channel's traffic or a
-crashed handler can't stall another.
+Prawn is an async, LLM-powered Discord bot built around a typed
+event-routing core. Slash commands and scheduled deliveries enter through
+one dispatcher. Interactive LFG work is handled directly, while longer
+running operations flow through a concurrent worker pool.
 
 ## Features
 
@@ -20,17 +19,20 @@ crashed handler can't stall another.
 - **`/remind`** — set a reminder, either after a relative delay ("in 10
   minutes") or at an absolute time ("tomorrow at noon"); delivered back
   to the channel when it fires.
+- **`/lfg`** — create an interactive looking-for-group post that players
+  can join or the creator can cancel with Discord buttons.
 
 ## Architecture
 
-- **Event pipeline** (`EventManager`) — a generic, type-parameterized
-  async pipeline that partitions inbound events by channel into
-  independent queues, each drained by its own worker. A failing handler
-  logs and keeps its partition alive rather than taking down the bot.
-  Responses also support self-scheduling for delayed reminder delivery.
-- **Routing** (`DiscordEventDispatcher`) — dispatches typed Discord events
-  to per-feature delegates and supplies the Discord capabilities each
-  operation requires.
+- **Routing** (`DiscordEventDispatcher`) — the single ingress point for
+  typed Discord events. LFG events are handled directly, while all other
+  events are placed on the asynchronous work queue.
+- **Queued execution** (`EventWorkerPool`) — runs configurable concurrent
+  workers that retrieve queued events. A failing handler is logged without
+  stopping the remaining workers.
+- **Event handling** (`DiscordQueuedEventHandler`) — maps queued events to their
+  per-feature delegates and supplies the Discord capabilities each operation
+  requires. Delayed reminders re-enter through the dispatcher.
 - **Language models** (`LanguageModelPrimitives`) — a pluggable
   `LanguageModel` abstraction with interchangeable backends (OpenAI API,
   local CLI-driven model), so the assistant's provider can be swapped

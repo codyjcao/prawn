@@ -8,8 +8,8 @@ from datetime import datetime, timedelta, timezone
 
 import discord
 
-from prawn.discord.PrawnEvent import ScheduleEvent
-from prawn.discord.DiscordEventDispatcher import DiscordEventDispatcher
+from prawn.discord.DiscordEvent import ScheduleEvent
+from prawn.discord.DiscordQueuedEventHandler import DiscordQueuedEventHandler
 from prawn.protocols import Replyable, ScheduledEventCreator
 from prawn.sessions import LanguageModelSession
 
@@ -21,7 +21,7 @@ class ScheduledEventTiming:
 
 
 class ConcreteScheduleEventDelegate(
-    DiscordEventDispatcher.ScheduleEventDelegate
+    DiscordQueuedEventHandler.ScheduleEventDelegate
 ):
     PROMPT = (
         "Resolve the following natural-language `when` value into an "

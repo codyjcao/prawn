@@ -6,6 +6,7 @@ import pytest
 from prawn.discord.DiscordEvent import (
     Ask,
     DiscordEvent,
+    LFG,
     Remind,
     ScheduleEvent,
     Summarize,
@@ -63,6 +64,12 @@ def test_payload_shapes_require_interactions_for_user_commands():
             Remind.Payload(
                 interaction,
                 Remind.Request("take a break", "in 10 minutes", None),
+            )
+        ),
+        DiscordEvent.LFG(
+            LFG.Payload(
+                interaction,
+                LFG.Request("Valorant", 5, None, None),
             )
         ),
     )

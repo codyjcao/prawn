@@ -27,16 +27,16 @@ class InMemoryAsyncEventTimer[TEvent](EventTimer[TEvent]):
     async def enqueue_at(self, event_time: datetime, event: TEvent) -> None:
         self.__start_timer(event_time, event)
 
+    def __start_timer(self, event_time: datetime, event: TEvent) -> None:
+        task = asyncio.create_task(self.__handle_at(event_time, event))
+        self.__tasks.add(task)
+        task.add_done_callback(self.__tasks.discard)
+        
     async def __handle_at(self, event_time: datetime, event: TEvent) -> None:
         now = datetime.now(event_time.tzinfo)
         sleep_seconds = max((event_time - now).total_seconds(), 0)
         await asyncio.sleep(sleep_seconds)
         await self.__handle_event(event)
-
-    def __start_timer(self, event_time: datetime, event: TEvent) -> None:
-        task = asyncio.create_task(self.__handle_at(event_time, event))
-        self.__tasks.add(task)
-        task.add_done_callback(self.__tasks.discard)
 
     """ INITIALIZATION """
     def __load_pending_events(

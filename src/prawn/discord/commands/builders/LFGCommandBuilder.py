@@ -9,16 +9,16 @@ import discord
 from discord import app_commands
 from discord.app_commands import CommandTree
 
-from prawn.discord.DiscordEvent import LFG
+from prawn.discord.DiscordEvent import DiscordEvent, LFG
 
 from .AbstractCommandBuilder import AbstractCommandBuilder
 
 
-class LFGCommandBuilder(AbstractCommandBuilder[LFG.Payload]):
+class LFGCommandBuilder(AbstractCommandBuilder[DiscordEvent]):
     @staticmethod
     def build(
         command_tree: CommandTree,
-        handler: Callable[[LFG.Payload], Awaitable[None]],
+        handler: Callable[[DiscordEvent], Awaitable[None]],
     ) -> None:
         @command_tree.command(
             name="lfg", description="Look for a group to play a game"
@@ -54,8 +54,10 @@ class LFGCommandBuilder(AbstractCommandBuilder[LFG.Payload]):
                 return
 
             await interaction.response.defer()
-            payload = LFG.Payload(
-                interaction,
-                LFG.Request(game, players, note, wait_minutes),
+            event = DiscordEvent.LFG(
+                LFG.Payload(
+                    interaction,
+                    LFG.Request(game, players, note, wait_minutes),
+                )
             )
-            await handler(payload)
+            await handler(event)

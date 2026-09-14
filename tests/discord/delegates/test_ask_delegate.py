@@ -4,7 +4,7 @@
 from unittest.mock import AsyncMock, MagicMock, call
 
 from prawn.discord.delegates import ConcreteAskDelegate
-from prawn.discord.PrawnEvent import Ask
+from prawn.discord.DiscordEvent import Ask
 from prawn.primitives import LanguageModel
 from tests.conftest import FakeToolMap
 
