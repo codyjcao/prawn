@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-__all__ = ("PrawnBot",)
+__all__ = ("PrawnClient",)
 
 import asyncio
 import logging
@@ -15,7 +15,7 @@ from prawn.protocols import Connectable
 logger = logging.getLogger(__name__)
 
 
-class PrawnBot(Connectable):
+class PrawnClient(Connectable):
     """Owns the Discord connection lifecycle and command-tree sync."""
 
     def __init__(

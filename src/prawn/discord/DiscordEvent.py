@@ -111,9 +111,6 @@ class Remind:
 
 
 class LFG:
-    """ 
-    Not included in the DiscordEvent union as it will be serviced directly 
-    """
     class Request(NamedTuple):
         game: str
         players: int
@@ -141,7 +138,7 @@ class DiscordEvent(TaggedEnum):
     SCHEDULE = ScheduleEvent.Payload
     REMIND = Remind.Payload
     REMIND_DELIVER = Remind.DeliverPayload
-    LFG_ = LFG.Payload
+    LFG = LFG.Payload
 
     @property
     def channel_id(self) -> int:

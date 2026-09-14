@@ -1,21 +1,21 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-__all__ = ("EventDrainer",)
+__all__ = ("EventWorkerPool",)
 
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 
-from prawn.protocols import AsyncRunnable, AsyncWorkQueue
+from prawn.protocols import AsyncGettable, AsyncRunnable
 
 logger = logging.getLogger(__name__)
 
 
-class EventDrainer[Event](AsyncRunnable):
+class EventWorkerPool[Event](AsyncRunnable):
     def __init__(
         self,
-        event_queue: AsyncWorkQueue[Event],
+        event_queue: AsyncGettable[Event],
         event_handler: Callable[[Event], Awaitable[None]],
         event_string: Callable[[Event], str],
         num_workers: int = 1,
@@ -30,12 +30,12 @@ class EventDrainer[Event](AsyncRunnable):
 
     async def run(self) -> None:
         if self.__workers:
-            raise RuntimeError("Event drainer is already running")
+            raise RuntimeError("Event worker pool is already running")
 
         workers = {
             asyncio.create_task(
                 self.__run_worker(),
-                name=f"event-drainer-worker-{worker_number}",
+                name=f"event-worker-{worker_number}",
             )
             for worker_number in range(self.__num_workers)
         }
@@ -59,8 +59,6 @@ class EventDrainer[Event](AsyncRunnable):
                     "Error handling event: %s",
                     self.__describe_event(event),
                 )
-            finally:
-                self.__event_queue.task_done()
 
     def __describe_event(self, event: Event) -> str:
         try:

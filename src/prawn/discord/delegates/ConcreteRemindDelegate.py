@@ -10,7 +10,7 @@ import discord
 
 from prawn.sessions import LanguageModelSession
 from prawn.discord.DiscordEvent import Remind, DiscordEvent
-from prawn.discord.DiscordEventDispatcher import DiscordEventDispatcher
+from prawn.discord.DiscordQueuedEventHandler import DiscordQueuedEventHandler
 from prawn.protocols import EventTimer, Replyable, Sendable
 
 
@@ -20,7 +20,7 @@ class ReminderOutput:
     remind_at: datetime
 
 
-class ConcreteRemindDelegate(DiscordEventDispatcher.RemindDelegate):
+class ConcreteRemindDelegate(DiscordQueuedEventHandler.RemindDelegate):
     PROMPT = (
         "Resolve this reminder request into an absolute reminder time. "
         "The current time is {current_time}. "

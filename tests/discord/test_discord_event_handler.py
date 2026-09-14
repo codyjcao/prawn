@@ -11,11 +11,11 @@ from prawn.discord.DiscordEvent import (
     ScheduleEvent,
     Summarize,
 )
-from prawn.discord.DiscordEventDispatcher import DiscordEventDispatcher
+from prawn.discord.DiscordQueuedEventHandler import DiscordQueuedEventHandler
 from tests.conftest import make_discord_interaction
 
 
-def make_dispatcher():
+def make_handler():
     summarize = MagicMock()
     summarize.summarize = AsyncMock()
     ask = MagicMock()
@@ -30,7 +30,7 @@ def make_dispatcher():
         interaction
     )
     sendable_factory = MagicMock(return_value=MagicMock())
-    dispatcher = DiscordEventDispatcher(
+    handler = DiscordQueuedEventHandler(
         summarize,
         ask,
         remind,
@@ -40,7 +40,7 @@ def make_dispatcher():
         sendable_factory,
     )
     return (
-        dispatcher,
+        handler,
         summarize,
         ask,
         remind,
@@ -49,11 +49,11 @@ def make_dispatcher():
     )
 
 
-async def test_dispatches_summarize_with_reply_target():
-    dispatcher, summarize, *_ = make_dispatcher()
+async def test_handles_summarize_with_reply_target():
+    handler, summarize, *_ = make_handler()
     interaction = make_discord_interaction()
 
-    await dispatcher.dispatch(
+    await handler.handle(
         DiscordEvent.SUMMARIZE(Summarize.Payload(interaction, "2 hours"))
     )
 
@@ -64,12 +64,12 @@ async def test_dispatches_summarize_with_reply_target():
     interaction.followup.send.assert_awaited_once_with("summary")
 
 
-async def test_dispatches_ask_with_reply_target():
-    dispatcher, _, ask, *_ = make_dispatcher()
+async def test_handles_ask_with_reply_target():
+    handler, _, ask, *_ = make_handler()
     interaction = make_discord_interaction()
     request = Ask.Request("hello", Ask.Request.Mode.GENERAL)
 
-    await dispatcher.dispatch(
+    await handler.handle(
         DiscordEvent.ASK(Ask.Payload(interaction, request))
     )
 
@@ -79,8 +79,8 @@ async def test_dispatches_ask_with_reply_target():
     interaction.followup.send.assert_awaited_once_with("answer")
 
 
-async def test_dispatches_schedule_with_acknowledgement_target():
-    dispatcher, _, _, _, schedule, schedulable = make_dispatcher()
+async def test_handles_schedule_with_acknowledgement_target():
+    handler, _, _, _, schedule, schedulable = make_handler()
     interaction = make_discord_interaction()
     request = ScheduleEvent.Request(
         "movie night",
@@ -89,7 +89,7 @@ async def test_dispatches_schedule_with_acknowledgement_target():
         None,
     )
 
-    await dispatcher.dispatch(
+    await handler.handle(
         DiscordEvent.SCHEDULE(ScheduleEvent.Payload(interaction, request))
     )
 
@@ -102,12 +102,12 @@ async def test_dispatches_schedule_with_acknowledgement_target():
     interaction.followup.send.assert_awaited_once_with("scheduled")
 
 
-async def test_dispatches_remind_with_acknowledgement_target():
-    dispatcher, _, _, remind, *_ = make_dispatcher()
+async def test_handles_remind_with_acknowledgement_target():
+    handler, _, _, remind, *_ = make_handler()
     interaction = make_discord_interaction()
     request = Remind.Request("take a break", "in 10 minutes", None)
 
-    await dispatcher.dispatch(
+    await handler.handle(
         DiscordEvent.REMIND(Remind.Payload(interaction, request))
     )
 
@@ -121,10 +121,10 @@ async def test_dispatches_remind_with_acknowledgement_target():
     interaction.followup.send.assert_awaited_once_with("reminder set")
 
 
-async def test_dispatches_reminder_delivery_without_an_interaction():
-    dispatcher, _, _, remind, *_ = make_dispatcher()
+async def test_handles_reminder_delivery_without_an_interaction():
+    handler, _, _, remind, *_ = make_handler()
 
-    await dispatcher.dispatch(
+    await handler.handle(
         DiscordEvent.REMIND_DELIVER(
             Remind.DeliverPayload(777, 222, "take a break")
         )
