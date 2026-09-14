@@ -63,7 +63,9 @@ running operations flow through a concurrent worker pool.
 
    ```
    DISCORD_BOT_TOKEN=your-discord-bot-token
+   DISCORD_GUILD_ID=your-discord-server-id
    OPENAI_API_KEY=your-openai-api-key
+   DISCORD_EVENT_WORKERS=4  # optional, defaults to 4
    LOG_LEVEL=INFO  # optional, defaults to INFO
    ```
 

@@ -94,6 +94,8 @@ class PrawnClient(Connectable):
     async def sync(self) -> None:
         if self.__synced:
             return
+        if self.__guild is not None:
+            self.__bot.tree.copy_global_to(guild=self.__guild)
         await self.__bot.tree.sync(guild=self.__guild)
         self.__synced = True
         logger.info("%s command tree synced.", self.__name)

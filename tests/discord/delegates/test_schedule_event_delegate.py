@@ -19,12 +19,20 @@ def make_delegate(start_time: datetime, duration_minutes: int = 60):
     session.output = AsyncMock(
         return_value=ScheduledEventTiming(start_time, duration_minutes)
     )
-    return ConcreteScheduleEventDelegate(session), session
+    session_factory = MagicMock(return_value=session)
+    return (
+        ConcreteScheduleEventDelegate(session_factory),
+        session,
+        session_factory,
+    )
 
 
 async def test_creates_scheduled_event_and_acknowledges_it():
     start_time = datetime(2026, 9, 11, 0, 0, tzinfo=timezone.utc)
-    delegate, session = make_delegate(start_time, duration_minutes=90)
+    delegate, session, session_factory = make_delegate(
+        start_time,
+        duration_minutes=90,
+    )
     creator = MagicMock()
     creator.create_scheduled_event = AsyncMock()
     reply_target = MagicMock()
@@ -58,11 +66,12 @@ async def test_creates_scheduled_event_and_acknowledges_it():
     reply_target.reply.assert_awaited_once_with(
         f"Scheduled **Movie Night** for {formatted_time}."
     )
+    session_factory.assert_called_once_with()
 
 
 async def test_defaults_duration_when_description_is_missing():
     start_time = datetime(2026, 9, 11, tzinfo=timezone.utc)
-    delegate, session = make_delegate(start_time)
+    delegate, session, _ = make_delegate(start_time)
     creator = MagicMock()
     creator.create_scheduled_event = AsyncMock()
     reply_target = MagicMock()
@@ -94,7 +103,10 @@ async def test_defaults_duration_when_description_is_missing():
 
 async def test_duration_can_be_in_description():
     start_time = datetime(2026, 9, 11, tzinfo=timezone.utc)
-    delegate, session = make_delegate(start_time, duration_minutes=120)
+    delegate, session, _ = make_delegate(
+        start_time,
+        duration_minutes=120,
+    )
     creator = MagicMock()
     creator.create_scheduled_event = AsyncMock()
     reply_target = MagicMock()

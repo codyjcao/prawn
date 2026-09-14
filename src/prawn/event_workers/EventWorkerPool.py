@@ -40,14 +40,20 @@ class EventWorkerPool[Event](AsyncRunnable):
             for worker_number in range(self.__num_workers)
         }
         self.__workers = workers
+        logger.info(
+            "Started event worker pool workers=%d",
+            self.__num_workers,
+        )
 
         try:
             await asyncio.gather(*workers)
         finally:
+            logger.info("Stopping event worker pool")
             for worker in workers:
                 worker.cancel()
             await asyncio.gather(*workers, return_exceptions=True)
             self.__workers.clear()
+            logger.info("Event worker pool stopped")
 
     async def __run_worker(self) -> None:
         while True:

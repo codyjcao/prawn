@@ -3,15 +3,18 @@
 
 __all__ = ("ConcreteRemindDelegate",)
 
+import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
 import discord
 
-from prawn.sessions import LanguageModelSession
 from prawn.discord.DiscordEvent import Remind, DiscordEvent
+from prawn.discord.DiscordSessionFactory import DiscordSessionFactory
 from prawn.discord.DiscordQueuedEventHandler import DiscordQueuedEventHandler
 from prawn.protocols import EventTimer, Replyable, Sendable
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -36,10 +39,10 @@ class ConcreteRemindDelegate(DiscordQueuedEventHandler.RemindDelegate):
 
     def __init__(
         self,
-        session: LanguageModelSession,
+        session_factory: DiscordSessionFactory,
         event_timer: EventTimer[DiscordEvent],
     ):
-        self.__session = session
+        self.__session_factory = session_factory
         self.__event_timer = event_timer
 
     async def schedule_reminder(
@@ -49,8 +52,9 @@ class ConcreteRemindDelegate(DiscordQueuedEventHandler.RemindDelegate):
         request: Remind.Request,
         reply_target: Replyable,
     ) -> None:
+        session = self.__session_factory()
         current_time = datetime.now(timezone.utc)
-        await self.__session.input(
+        await session.input(
             self.PROMPT.format(
                 current_time=current_time.isoformat(),
                 message=request.message,
@@ -58,7 +62,13 @@ class ConcreteRemindDelegate(DiscordQueuedEventHandler.RemindDelegate):
                 time=request.time or "(none provided)",
             )
         )
-        output = await self.__session.output(ReminderOutput)
+        output = await session.output(ReminderOutput)
+        logger.info(
+            "Resolved reminder channel_id=%d creator_id=%d remind_at=%s",
+            channel_id,
+            creator_id,
+            output.remind_at.isoformat(),
+        )
 
         await self.__event_timer.enqueue_at(
             output.remind_at,
@@ -75,6 +85,11 @@ class ConcreteRemindDelegate(DiscordQueuedEventHandler.RemindDelegate):
         await reply_target.reply(
             f'I\'ll remind you about "{output.message}" at {remind_at}.'
         )
+        logger.info(
+            "Scheduled reminder channel_id=%d creator_id=%d",
+            channel_id,
+            creator_id,
+        )
 
     async def deliver_reminder(
         self,
@@ -83,3 +98,4 @@ class ConcreteRemindDelegate(DiscordQueuedEventHandler.RemindDelegate):
         creator_id: int,
     ) -> None:
         await channel.send(f"<@{creator_id}> {message}")
+        logger.info("Delivered reminder creator_id=%d", creator_id)

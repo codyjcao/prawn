@@ -3,6 +3,7 @@
 
 __all__ = ("ConcreteSummarizeDelegate",)
 
+import logging
 from typing import Any
 
 import discord
@@ -11,20 +12,22 @@ from prawn.discord.adapters import (
     ChannelBackedHistoryFetchable,
     MessageableChannelFetcher,
 )
+from prawn.discord.DiscordSessionFactory import DiscordSessionFactory
 from prawn.discord.DiscordQueuedEventHandler import DiscordQueuedEventHandler
 from prawn.primitives import LanguageModel
 from prawn.protocols import Replyable
-from prawn.sessions import LanguageModelSession
 from prawn.tools import FetchMessageHistoryTool
+
+logger = logging.getLogger(__name__)
 
 
 class ConcreteSummarizeDelegate(DiscordQueuedEventHandler.SummarizeDelegate):
     def __init__(
         self,
-        session: LanguageModelSession,
+        session_factory: DiscordSessionFactory,
         channel_fetcher: MessageableChannelFetcher,
     ):
-        self.__session = session
+        self.__session_factory = session_factory
         self.__channel_fetcher = channel_fetcher
 
     async def summarize(
@@ -33,14 +36,26 @@ class ConcreteSummarizeDelegate(DiscordQueuedEventHandler.SummarizeDelegate):
         timeframe: str | None,
         reply_target: Replyable,
     ) -> None:
+        logger.info(
+            "Handling summarize request channel_id=%d "
+            "explicit_timeframe=%s",
+            channel_id,
+            timeframe is not None,
+        )
         try:
             channel = await self.__channel_fetcher.fetch(channel_id)
         except (ValueError, discord.DiscordException):
+            logger.warning(
+                "Cannot summarize channel without message history "
+                "channel_id=%d",
+                channel_id,
+            )
             await reply_target.reply(
                 "Channel does not have message history."
             )
             return
 
+        session = self.__session_factory()
         history_tool = FetchMessageHistoryTool(
             ChannelBackedHistoryFetchable(channel)
         )
@@ -49,7 +64,7 @@ class ConcreteSummarizeDelegate(DiscordQueuedEventHandler.SummarizeDelegate):
             "the last hour"
         )
 
-        await self.__session.input(
+        await session.input(
             "Summarize recent activity in this channel. "
             f"Requested timeframe: {requested_timeframe}. "
             "Call fetch_message_history with a duration and unit matching "
@@ -64,8 +79,9 @@ class ConcreteSummarizeDelegate(DiscordQueuedEventHandler.SummarizeDelegate):
                 raise ValueError(f"{name} is not an available tool")
             return await history_tool.execute(args)
 
-        response = await self.__session.respond(
+        response = await session.respond(
             tool_caller=call_tool,
             tools=[history_tool],
         )
         await reply_target.reply(response)
+        logger.info("Completed summarize request channel_id=%d", channel_id)

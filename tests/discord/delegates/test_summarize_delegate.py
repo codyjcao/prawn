@@ -26,7 +26,11 @@ async def test_summarize_uses_history_tool_and_replies():
     channel = MagicMock()
     channel_fetcher = MagicMock()
     channel_fetcher.fetch = AsyncMock(return_value=channel)
-    delegate = ConcreteSummarizeDelegate(session, channel_fetcher)
+    session_factory = MagicMock(return_value=session)
+    delegate = ConcreteSummarizeDelegate(
+        session_factory,
+        channel_fetcher,
+    )
 
     await delegate.summarize(777, "2 hours", reply_target)
 
@@ -40,13 +44,17 @@ async def test_summarize_uses_history_tool_and_replies():
     assert isinstance(kwargs["tools"][0], FetchMessageHistoryTool)
     assert kwargs["tool_caller"] is not None
     reply_target.reply.assert_awaited_once_with("summary")
+    session_factory.assert_called_once_with()
 
 
 async def test_summarize_supplies_a_default_timeframe():
     session = make_session()
     channel_fetcher = MagicMock()
     channel_fetcher.fetch = AsyncMock(return_value=MagicMock())
-    delegate = ConcreteSummarizeDelegate(session, channel_fetcher)
+    delegate = ConcreteSummarizeDelegate(
+        MagicMock(return_value=session),
+        channel_fetcher,
+    )
 
     await delegate.summarize(777, None, make_reply_target())
 
@@ -58,12 +66,17 @@ async def test_summarize_replies_when_channel_cannot_be_fetched():
     reply_target = make_reply_target()
     channel_fetcher = MagicMock()
     channel_fetcher.fetch = AsyncMock(side_effect=ValueError("no channel"))
-    delegate = ConcreteSummarizeDelegate(session, channel_fetcher)
+    session_factory = MagicMock(return_value=session)
+    delegate = ConcreteSummarizeDelegate(
+        session_factory,
+        channel_fetcher,
+    )
 
     await delegate.summarize(777, "2 hours", reply_target)
 
     session.input.assert_not_awaited()
     session.respond.assert_not_awaited()
+    session_factory.assert_not_called()
     reply_target.reply.assert_awaited_once_with(
         "Channel does not have message history."
     )
