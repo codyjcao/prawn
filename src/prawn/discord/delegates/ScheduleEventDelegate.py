@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 import discord
 
-from prawn.discord.PrawnEvent import ScheduleEvent
+from prawn.discord.DiscordEvent import ScheduleEvent
 from prawn.discord.DiscordEventDispatcher import DiscordEventDispatcher
 from prawn.protocols import Replyable, ScheduledEventCreator
 from prawn.sessions import LanguageModelSession
