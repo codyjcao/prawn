@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 
 import psycopg
 
-from prawn.discord.repositories import PostgresBackedMemberRepository
+from prawn.repositories import PostgresMemberRepository
 
 
 async def upsert() -> None:
@@ -23,7 +23,7 @@ async def upsert() -> None:
 
     connection = psycopg.connect(db_url)
     
-    member_repo = PostgresBackedMemberRepository(connection=connection)
+    member_repo = PostgresMemberRepository(connection=connection)
 
     url = f"https://discord.com/api/v10/guilds/{guild_id}/members"
     response = requests.get(url, headers=headers, params=params, timeout=30)
