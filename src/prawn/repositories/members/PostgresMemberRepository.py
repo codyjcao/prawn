@@ -1,24 +1,24 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-__all__ = ("PostgresBackedMemberRepository",)
+__all__ = ("PostgresMemberRepository",)
 
 import logging
 
 import psycopg
 
-from prawn.protocols import Member
+from .MemberRepository import Member
 
 logger = logging.getLogger(__name__)
 
 
-class PostgresBackedMemberRepository(Member.Repository):
+class PostgresMemberRepository(Member.Repository):
     def __init__(self, connection: psycopg.Connection):
         self.__connection = connection
 
     async def upsert_member(
         self, 
-        id: int, 
+        id: int,
         username: str, 
         display_name: str | None
     ) -> None:
@@ -60,4 +60,3 @@ class PostgresBackedMemberRepository(Member.Repository):
             cur.execute(query, (id,))
 
         self.__connection.commit()
-
