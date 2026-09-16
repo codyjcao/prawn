@@ -16,6 +16,8 @@ _LOL_TOOL_NAMES = (
     "lol_get_lane_matchup_guide",
     "lol_list_champion_details",
     "lol_list_lane_meta_champions",
+    "lol_get_summoner_profile",
+    "lol_get_summoner_game_detail",
 )
 
 _VAL_TOOL_NAMES = (
@@ -23,6 +25,7 @@ _VAL_TOOL_NAMES = (
     "valorant_list_agent_statistics",
     "valorant_list_agents",
     "valorant_list_maps",
+    "valorant_list_player_matches"
 )
 
 # OPGG's own tool descriptions tell callers to pass a map's display name
