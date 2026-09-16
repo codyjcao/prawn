@@ -17,7 +17,7 @@ _LOL_TOOL_NAMES = (
     "lol_list_champion_details",
     "lol_list_lane_meta_champions",
     "lol_get_summoner_profile",
-    "lol_get_summoner_game_detail",
+    "lol_list_summoner_matches",
 )
 
 _VAL_TOOL_NAMES = (
