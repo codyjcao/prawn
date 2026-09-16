@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import discord
 
-from prawn.discord.DiscordEvent import ScheduleEvent
+from prawn.discord.DiscordEvent import Author, ScheduleEvent
 from prawn.discord.delegates.ConcreteScheduleEventDelegate import (
     ConcreteScheduleEventDelegate,
     ScheduledEventTiming,
@@ -41,6 +41,7 @@ async def test_creates_scheduled_event_and_acknowledges_it():
 
     await delegate.schedule_event(
         creator,
+        Author(222, "Codes"),
         ScheduleEvent.Request(
             "Movie Night",
             "tomorrow at 8pm",
@@ -52,6 +53,7 @@ async def test_creates_scheduled_event_and_acknowledges_it():
 
     prompt = session.input.await_args.args[0]
     assert "tomorrow at 8pm" in prompt
+    assert prompt.startswith("[Codes (222)]")
     assert "Movie Night" not in prompt
     assert "Bring snacks" in prompt
     session.output.assert_awaited_once_with(ScheduledEventTiming)
@@ -79,6 +81,7 @@ async def test_defaults_duration_when_description_is_missing():
 
     await delegate.schedule_event(
         creator,
+        Author(222, "Codes"),
         ScheduleEvent.Request(
             "movie night",
             "tomorrow",
@@ -114,6 +117,7 @@ async def test_duration_can_be_in_description():
 
     await delegate.schedule_event(
         creator,
+        Author(222, "Codes"),
         ScheduleEvent.Request(
             "movie night",
             "tomorrow at 8pm",

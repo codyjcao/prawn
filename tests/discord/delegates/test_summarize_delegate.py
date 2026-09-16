@@ -4,6 +4,7 @@
 from unittest.mock import AsyncMock, MagicMock
 
 from prawn.discord.delegates import ConcreteSummarizeDelegate
+from prawn.discord.DiscordEvent import Author
 from prawn.tools import FetchMessageHistoryTool
 
 
@@ -32,11 +33,14 @@ async def test_summarize_uses_history_tool_and_replies():
         channel_fetcher,
     )
 
-    await delegate.summarize(777, "2 hours", reply_target)
+    await delegate.summarize(
+        777, Author(222, "Codes"), "2 hours", reply_target
+    )
 
     channel_fetcher.fetch.assert_awaited_once_with(777)
     prompt = session.input.await_args.args[0]
     assert "2 hours" in prompt
+    assert prompt.startswith("[Codes (222)]")
     assert "fetch_message_history" in prompt
 
     kwargs = session.respond.await_args.kwargs
@@ -56,7 +60,9 @@ async def test_summarize_supplies_a_default_timeframe():
         channel_fetcher,
     )
 
-    await delegate.summarize(777, None, make_reply_target())
+    await delegate.summarize(
+        777, Author(222, "Codes"), None, make_reply_target()
+    )
 
     assert "last hour" in session.input.await_args.args[0]
 
@@ -72,7 +78,9 @@ async def test_summarize_replies_when_channel_cannot_be_fetched():
         channel_fetcher,
     )
 
-    await delegate.summarize(777, "2 hours", reply_target)
+    await delegate.summarize(
+        777, Author(222, "Codes"), "2 hours", reply_target
+    )
 
     session.input.assert_not_awaited()
     session.respond.assert_not_awaited()

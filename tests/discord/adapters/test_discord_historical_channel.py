@@ -17,7 +17,7 @@ async def test_history_wraps_raw_messages_as_message_protocol():
 
     messages = [m async for m in channel.fetch_history(limit=10)]
 
-    assert [(m.author, m.content) for m in messages] == [
+    assert [(m.author, m.content.text) for m in messages] == [
         ("Alice", "first"),
         ("Bob", "second"),
     ]

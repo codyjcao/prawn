@@ -9,6 +9,7 @@ from typing import Protocol
 import discord
 
 from prawn.discord.DiscordEvent import (
+    Author,
     Ask,
     DiscordEvent,
     Remind,
@@ -27,6 +28,7 @@ class DiscordQueuedEventHandler:
         async def summarize(
             self,
             channel_id: int,
+            author: Author,
             timeframe: str | None,
             reply_target: Replyable,
         ) -> None: ...
@@ -34,6 +36,7 @@ class DiscordQueuedEventHandler:
     class AskDelegate(Protocol):
         async def ask(
             self,
+            author: Author,
             request: Ask.Request,
             reply_target: Replyable,
         ) -> None: ...
@@ -42,7 +45,7 @@ class DiscordQueuedEventHandler:
         async def schedule_reminder(
             self,
             channel_id: int,
-            creator_id: int,
+            author: Author,
             request: Remind.Request,
             reply_target: Replyable,
         ) -> None: ...
@@ -51,7 +54,7 @@ class DiscordQueuedEventHandler:
             self,
             message: str,
             channel: Sendable,
-            creator_id: int,
+            author: Author,
         ) -> None: ...
 
     class ScheduleEventDelegate(Protocol):
@@ -60,6 +63,7 @@ class DiscordQueuedEventHandler:
             scheduled_event_creator: ScheduledEventCreator[
                 ScheduleEvent.Request.Location
             ],
+            author: Author,
             request: ScheduleEvent.Request,
             reply_target: Replyable,
         ) -> None: ...
@@ -100,6 +104,7 @@ class DiscordQueuedEventHandler:
                 assert isinstance(payload, Summarize.Payload)
                 await self.__summarize_delegate.summarize(
                     payload.channel_id,
+                    payload.author,
                     payload.timeframe,
                     self.__replyable_factory(payload.interaction),
                 )
@@ -110,6 +115,7 @@ class DiscordQueuedEventHandler:
             ):
                 assert isinstance(payload, Ask.Payload)
                 await self.__ask_delegate.ask(
+                    payload.author,
                     payload.request,
                     self.__replyable_factory(payload.interaction),
                 )
@@ -121,6 +127,7 @@ class DiscordQueuedEventHandler:
                 assert isinstance(payload, ScheduleEvent.Payload)
                 await self.__schedule_event_delegate.schedule_event(
                     self.__scheduled_event_creator,
+                    payload.author,
                     payload.request,
                     self.__replyable_factory(payload.interaction),
                 )
@@ -132,7 +139,7 @@ class DiscordQueuedEventHandler:
                 assert isinstance(payload, Remind.Payload)
                 await self.__remind_delegate.schedule_reminder(
                     payload.channel_id,
-                    payload.creator_id,
+                    payload.author,
                     payload.request,
                     self.__replyable_factory(payload.interaction),
                 )
@@ -145,7 +152,7 @@ class DiscordQueuedEventHandler:
                 await self.__remind_delegate.deliver_reminder(
                     payload.message,
                     self.__sendable_factory(payload.channel_id),
-                    payload.creator_id,
+                    payload.author,
                 )
 
             case _:

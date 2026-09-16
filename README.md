@@ -11,7 +11,7 @@ running operations flow through a concurrent worker pool.
 
 - **`/ask`** — ask the bot a question. Supports mode-specific tool access
   via MCP (League of Legends and Valorant stats, fetched from an OPGG MCP
-  server), in addition to general Q&A.
+  server), stored Riot ID lookup, and general Q&A.
 - **`/summarize`** — summarize recent channel history over an optional
   lookback window.
 - **`/schedule`** — schedule an event (voice/stage channel or free-text
@@ -65,6 +65,7 @@ running operations flow through a concurrent worker pool.
    DISCORD_BOT_TOKEN=your-discord-bot-token
    DISCORD_GUILD_ID=your-discord-server-id
    OPENAI_API_KEY=your-openai-api-key
+   SUPABASE_URL=your-postgres-connection-string
    DISCORD_EVENT_WORKERS=4  # optional, defaults to 4
    LOG_LEVEL=INFO  # optional, defaults to INFO
    ```

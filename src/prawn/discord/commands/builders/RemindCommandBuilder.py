@@ -47,7 +47,7 @@ class RemindCommandBuilder(AbstractCommandBuilder[DiscordEvent]):
                 )
                 return
 
-            await interaction.response.defer()
+            await interaction.response.defer(ephemeral=True)
             event = DiscordEvent.REMIND(
                 Remind.Payload(
                     interaction,

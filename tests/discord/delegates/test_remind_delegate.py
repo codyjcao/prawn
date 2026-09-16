@@ -10,7 +10,7 @@ from prawn.discord.delegates.ConcreteRemindDelegate import (
     ConcreteRemindDelegate,
     ReminderOutput,
 )
-from prawn.discord.DiscordEvent import DiscordEvent, Remind
+from prawn.discord.DiscordEvent import Author, DiscordEvent, Remind
 
 
 def make_delegate(reminder_output: ReminderOutput):
@@ -37,13 +37,14 @@ async def test_schedules_delivery_and_acknowledges_resolved_time():
 
     await delegate.schedule_reminder(
         777,
-        222,
+        Author(222, "Codes"),
         Remind.Request("take a break", "in 10 minutes", None),
         reply_target,
     )
 
     prompt = session.input.await_args.args[0]
     assert "take a break" in prompt
+    assert prompt.startswith("[Codes (222)]")
     assert "in 10 minutes" in prompt
     assert "(none provided)" in prompt
     session.output.assert_awaited_once_with(ReminderOutput)
@@ -53,7 +54,7 @@ async def test_schedules_delivery_and_acknowledges_resolved_time():
     assert event.kind is DiscordEvent.REMIND_DELIVER
     assert event.payload == Remind.DeliverPayload(
         777,
-        222,
+        Author(222, "Codes"),
         "take a break",
     )
     formatted_time = discord.utils.format_dt(remind_at, style="f")
@@ -73,7 +74,9 @@ async def test_delivers_reminder_with_creator_mention():
     channel = MagicMock()
     channel.send = AsyncMock()
 
-    await delegate.deliver_reminder("take a break", channel, 222)
+    await delegate.deliver_reminder(
+        "take a break", channel, Author(222, "Codes")
+    )
 
     channel.send.assert_awaited_once_with("<@222> take a break")
     session_factory.assert_not_called()

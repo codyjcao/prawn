@@ -17,7 +17,7 @@ async def main() -> None:
     tool_list = await client.list_tools()
 
     print(f"Tool list from {client.name}")
-    for i, tool in enumerate(tool_list[:5]):
+    for i, tool in enumerate(tool_list[27:]):
         print(f"{i+1}. {tool.name}: {tool.inputSchema}")
 
     await client.close()
