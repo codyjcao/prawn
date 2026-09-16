@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 import discord
 
-from prawn.discord.DiscordEvent import Remind, DiscordEvent
+from prawn.discord.DiscordEvent import Author, Remind, DiscordEvent
 from prawn.discord.DiscordSessionFactory import DiscordSessionFactory
 from prawn.discord.DiscordQueuedEventHandler import DiscordQueuedEventHandler
 from prawn.protocols import EventTimer, Replyable, Sendable
@@ -48,14 +48,15 @@ class ConcreteRemindDelegate(DiscordQueuedEventHandler.RemindDelegate):
     async def schedule_reminder(
         self,
         channel_id: int,
-        creator_id: int,
+        author: Author,
         request: Remind.Request,
         reply_target: Replyable,
     ) -> None:
         session = self.__session_factory()
         current_time = datetime.now(timezone.utc)
         await session.input(
-            self.PROMPT.format(
+            f"[{author.display_name or 'NO AUTHOR'} ({author.id})] "
+            + self.PROMPT.format(
                 current_time=current_time.isoformat(),
                 message=request.message,
                 timer=request.timer or "(none provided)",
@@ -66,7 +67,7 @@ class ConcreteRemindDelegate(DiscordQueuedEventHandler.RemindDelegate):
         logger.info(
             "Resolved reminder channel_id=%d creator_id=%d remind_at=%s",
             channel_id,
-            creator_id,
+            author.id,
             output.remind_at.isoformat(),
         )
 
@@ -75,7 +76,7 @@ class ConcreteRemindDelegate(DiscordQueuedEventHandler.RemindDelegate):
             DiscordEvent.REMIND_DELIVER(
                 Remind.DeliverPayload(
                     channel_id,
-                    creator_id,
+                    author,
                     output.message,
                 )
             ),
@@ -88,14 +89,18 @@ class ConcreteRemindDelegate(DiscordQueuedEventHandler.RemindDelegate):
         logger.info(
             "Scheduled reminder channel_id=%d creator_id=%d",
             channel_id,
-            creator_id,
+            author.id,
         )
 
     async def deliver_reminder(
         self,
         message: str,
         channel: Sendable,
-        creator_id: int,
+        author: Author,
     ) -> None:
-        await channel.send(f"<@{creator_id}> {message}")
-        logger.info("Delivered reminder creator_id=%d", creator_id)
+        await channel.send(f"<@{author.id}> {message}")
+        logger.info(
+            "Delivered reminder creator_id=%d author_name=%s",
+            author.id,
+            author.display_name,
+        )

@@ -73,7 +73,7 @@ class LFGService:
         )
         state = _LFGState(
             lfg_id=uuid4(),
-            creator_id=payload.creator_id,
+            creator_id=payload.author.id,
             channel_id=payload.channel_id,
             game=request.game,
             players=request.players,
@@ -82,7 +82,7 @@ class LFGService:
                 datetime.now(timezone.utc)
                 + timedelta(minutes=wait_minutes)
             ),
-            participants={payload.creator_id},
+            participants={payload.author.id},
             status=(
                 LFGStatus.FILLED
                 if request.players == 1

@@ -46,8 +46,14 @@ async def test_limit_is_always_capped_at_max_messages():
 
 async def test_output_is_chronological_and_formatted():
     messages = [
-        FakeMessage(author="Alice", content="first"),
-        FakeMessage(author="Bob", content="second"),
+        FakeMessage(
+            author="Alice",
+            content=FakeMessage.Content("first"),
+        ),
+        FakeMessage(
+            author="Bob",
+            content=FakeMessage.Content("second"),
+        ),
     ]
     channel = make_channel_with_history(messages)
     tool = FetchMessageHistoryTool(channel=channel)
@@ -70,10 +76,19 @@ async def test_empty_history_returns_placeholder():
 
 async def test_image_urls_are_collected_across_messages():
     messages = [
-        FakeMessage(author="Alice", content="a", image_urls=("a1.png",)),
-        FakeMessage(author="Bob", content="b", image_urls=()),
         FakeMessage(
-            author="Carl", content="c", image_urls=("c1.png", "c2.png")
+            author="Alice",
+            content=FakeMessage.Content("a", ("a1.png",)),
+        ),
+        FakeMessage(
+            author="Bob",
+            content=FakeMessage.Content("b"),
+        ),
+        FakeMessage(
+            author="Carl",
+            content=FakeMessage.Content(
+                "c", ("c1.png", "c2.png")
+            ),
         ),
     ]
     channel = make_channel_with_history(messages)
@@ -87,7 +102,10 @@ async def test_image_urls_are_collected_across_messages():
 async def test_image_urls_are_capped_at_max_images():
     messages = [
         FakeMessage(
-            author="Alice", content=str(i), image_urls=(f"{i}.png",)
+            author="Alice",
+            content=FakeMessage.Content(
+                str(i), (f"{i}.png",)
+            ),
         )
         for i in range(MAX_IMAGES + 5)
     ]

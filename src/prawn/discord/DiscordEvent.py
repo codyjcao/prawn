@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 __all__ = (
+    "Author",
     "Ask",
     "DiscordEvent",
     "LFG",
@@ -24,6 +25,18 @@ def _interaction_channel_id(interaction: discord.Interaction) -> int:
     return channel_id
 
 
+class Author(NamedTuple):
+    id: int
+    display_name: str | None
+
+    @classmethod
+    def from_interaction(
+        cls,
+        interaction: discord.Interaction,
+    ) -> "Author":
+        return cls(interaction.user.id, interaction.user.display_name)
+
+
 class Ask:
     class Request(NamedTuple):
         class Mode(str, Enum):
@@ -43,8 +56,8 @@ class Ask:
             return _interaction_channel_id(self.interaction)
 
         @property
-        def creator_id(self) -> int:
-            return self.interaction.user.id
+        def author(self) -> Author:
+            return Author.from_interaction(self.interaction)
 
 
 class Summarize:
@@ -57,8 +70,8 @@ class Summarize:
             return _interaction_channel_id(self.interaction)
 
         @property
-        def creator_id(self) -> int:
-            return self.interaction.user.id
+        def author(self) -> Author:
+            return Author.from_interaction(self.interaction)
 
 
 class ScheduleEvent:
@@ -82,8 +95,8 @@ class ScheduleEvent:
             return _interaction_channel_id(self.interaction)
 
         @property
-        def creator_id(self) -> int:
-            return self.interaction.user.id
+        def author(self) -> Author:
+            return Author.from_interaction(self.interaction)
 
 
 class Remind:
@@ -101,12 +114,12 @@ class Remind:
             return _interaction_channel_id(self.interaction)
 
         @property
-        def creator_id(self) -> int:
-            return self.interaction.user.id
+        def author(self) -> Author:
+            return Author.from_interaction(self.interaction)
 
     class DeliverPayload(NamedTuple):
         channel_id: int
-        creator_id: int
+        author: Author
         message: str
 
 
@@ -126,8 +139,8 @@ class LFG:
             return _interaction_channel_id(self.interaction)
 
         @property
-        def creator_id(self) -> int:
-            return self.interaction.user.id
+        def author(self) -> Author:
+            return Author.from_interaction(self.interaction)
 
 
 class DiscordEvent(TaggedEnum):

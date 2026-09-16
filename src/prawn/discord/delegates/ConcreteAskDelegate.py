@@ -9,7 +9,7 @@ from typing import Mapping
 from prawn.primitives import LanguageModel
 from prawn.tools import MCPToolMap
 from prawn.protocols import Replyable
-from prawn.discord.DiscordEvent import Ask
+from prawn.discord.DiscordEvent import Ask, Author
 from prawn.discord.DiscordSessionFactory import DiscordSessionFactory
 from prawn.discord.DiscordQueuedEventHandler import DiscordQueuedEventHandler
 
@@ -37,6 +37,7 @@ class ConcreteAskDelegate(DiscordQueuedEventHandler.AskDelegate):
 
     async def ask(
         self,
+        author: Author,
         request: Ask.Request,
         reply_target: Replyable,
     ) -> None:
@@ -54,7 +55,10 @@ class ConcreteAskDelegate(DiscordQueuedEventHandler.AskDelegate):
                 role=LanguageModel.ContextItem.Role.SYSTEM,
             )
 
-        await session.input(request.question)
+        await session.input(
+            f"[{author.display_name or 'NO AUTHOR'} ({author.id})] "
+            f"{request.question}"
+        )
 
         response = await session.respond(
             tool_caller=tool_map,

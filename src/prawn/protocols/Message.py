@@ -3,19 +3,16 @@
 
 __all__ = ("Message",)
 
-from typing import Protocol
 from datetime import datetime
+from typing import Protocol
 
 
-class Message[MessageContent](Protocol):
+class Message[ContentType](Protocol):
     @property
     def author(self) -> str: ...
 
     @property
-    def content(self) -> MessageContent: ...
-
-    @property
-    def image_urls(self) -> tuple[str, ...]: ...
+    def content(self) -> ContentType: ...
 
     @property
     def timestamp(self) -> datetime: ...

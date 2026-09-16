@@ -4,7 +4,7 @@
 from unittest.mock import AsyncMock, MagicMock, call
 
 from prawn.discord.delegates import ConcreteAskDelegate
-from prawn.discord.DiscordEvent import Ask
+from prawn.discord.DiscordEvent import Ask, Author
 from prawn.primitives import LanguageModel
 from tests.conftest import FakeToolMap
 
@@ -33,11 +33,12 @@ async def test_general_ask_uses_no_mode_tools():
     delegate = ConcreteAskDelegate(session_factory, {})
 
     await delegate.ask(
+        Author(222, "Codes"),
         Ask.Request("How are you?", Ask.Request.Mode.GENERAL),
         reply_target,
     )
 
-    session.input.assert_awaited_once_with("How are you?")
+    session.input.assert_awaited_once_with("[Codes (222)] How are you?")
     session.respond.assert_awaited_once_with(
         tool_caller=None,
         tools=None,
@@ -57,6 +58,7 @@ async def test_specialized_ask_adds_prompt_and_tool_map():
     )
 
     await delegate.ask(
+        Author(222, "Codes"),
         Ask.Request("Check this summoner", Ask.Request.Mode.LOL),
         reply_target,
     )
@@ -66,7 +68,7 @@ async def test_specialized_ask_adds_prompt_and_tool_map():
             ConcreteAskDelegate.MODE_PROMPTS[Ask.Request.Mode.LOL],
             role=LanguageModel.ContextItem.Role.SYSTEM,
         ),
-        call("Check this summoner"),
+        call("[Codes (222)] Check this summoner"),
     ]
     session.respond.assert_awaited_once_with(
         tool_caller=tool_map,
@@ -85,9 +87,28 @@ async def test_each_ask_uses_a_fresh_session():
     delegate = ConcreteAskDelegate(session_factory, {})
     request = Ask.Request("How are you?", Ask.Request.Mode.GENERAL)
 
-    await delegate.ask(request, make_reply_target())
-    await delegate.ask(request, make_reply_target())
+    await delegate.ask(Author(222, "Codes"), request, make_reply_target())
+    await delegate.ask(Author(222, "Codes"), request, make_reply_target())
 
     assert session_factory.call_count == 2
-    first_session.input.assert_awaited_once_with("How are you?")
-    second_session.input.assert_awaited_once_with("How are you?")
+    first_session.input.assert_awaited_once_with(
+        "[Codes (222)] How are you?"
+    )
+    second_session.input.assert_awaited_once_with(
+        "[Codes (222)] How are you?"
+    )
+
+
+async def test_ask_handles_an_unavailable_display_name():
+    session = make_session()
+    delegate = ConcreteAskDelegate(make_session_factory(session), {})
+
+    await delegate.ask(
+        Author(222, None),
+        Ask.Request("How are you?", Ask.Request.Mode.GENERAL),
+        make_reply_target(),
+    )
+
+    session.input.assert_awaited_once_with(
+        "[NO AUTHOR (222)] How are you?"
+    )

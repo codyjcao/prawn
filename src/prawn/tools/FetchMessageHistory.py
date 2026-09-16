@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from typing import Any
+from typing import Any, Protocol
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 
@@ -19,8 +19,19 @@ class TimeUnit(str, Enum):
     DAYS = "days"
 
 
+class _TextWithImageUrls(Protocol):
+    @property
+    def text(self) -> str: ...
+
+    @property
+    def image_urls(self) -> tuple[str, ...]: ...
+
+
 class FetchMessageHistoryTool(LanguageModel.Tool):
-    def __init__(self, channel: HistoryFetchable[Message]):
+    def __init__(
+        self,
+        channel: HistoryFetchable[Message[_TextWithImageUrls]],
+    ):
         self.__channel = channel
 
     @property
@@ -73,11 +84,13 @@ class FetchMessageHistoryTool(LanguageModel.Tool):
             )
 
         text = "\n".join(
-            f"[{message.author}] {message.content}"
+            f"[{message.author}] {message.content.text}"
             for message in messages
         )
         image_urls = tuple(
-            url for message in messages for url in message.image_urls
+            url
+            for message in messages
+            for url in message.content.image_urls
         )[:MAX_IMAGES]
 
         return LanguageModel.Tool.Result(text, image_urls)

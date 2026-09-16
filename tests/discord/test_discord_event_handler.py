@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 from prawn.discord.adapters import InteractionBackedReplyable
 from prawn.discord.DiscordEvent import (
+    Author,
     Ask,
     DiscordEvent,
     Remind,
@@ -57,8 +58,14 @@ async def test_handles_summarize_with_reply_target():
         DiscordEvent.SUMMARIZE(Summarize.Payload(interaction, "2 hours"))
     )
 
-    channel_id, timeframe, reply_target = summarize.summarize.await_args.args
+    channel_id, author, timeframe, reply_target = (
+        summarize.summarize.await_args.args
+    )
     assert channel_id == interaction.channel_id
+    assert author == Author(
+        interaction.user.id,
+        interaction.user.display_name,
+    )
     assert timeframe == "2 hours"
     await reply_target.reply("summary")
     interaction.followup.send.assert_awaited_once_with("summary")
@@ -73,7 +80,13 @@ async def test_handles_ask_with_reply_target():
         DiscordEvent.ASK(Ask.Payload(interaction, request))
     )
 
-    dispatched_request, reply_target = ask.ask.await_args.args
+    author, dispatched_request, reply_target = (
+        ask.ask.await_args.args
+    )
+    assert author == Author(
+        interaction.user.id,
+        interaction.user.display_name,
+    )
     assert dispatched_request == request
     await reply_target.reply("answer")
     interaction.followup.send.assert_awaited_once_with("answer")
@@ -93,10 +106,14 @@ async def test_handles_schedule_with_acknowledgement_target():
         DiscordEvent.SCHEDULE(ScheduleEvent.Payload(interaction, request))
     )
 
-    target, dispatched_request, reply_target = (
+    target, author, dispatched_request, reply_target = (
         schedule.schedule_event.await_args.args
     )
     assert target is schedulable
+    assert author == Author(
+        interaction.user.id,
+        interaction.user.display_name,
+    )
     assert dispatched_request == request
     await reply_target.reply("scheduled")
     interaction.followup.send.assert_awaited_once_with("scheduled")
@@ -111,11 +128,14 @@ async def test_handles_remind_with_acknowledgement_target():
         DiscordEvent.REMIND(Remind.Payload(interaction, request))
     )
 
-    channel_id, creator_id, dispatched_request, reply_target = (
+    channel_id, author, dispatched_request, reply_target = (
         remind.schedule_reminder.await_args.args
     )
     assert channel_id == interaction.channel_id
-    assert creator_id == interaction.user.id
+    assert author == Author(
+        interaction.user.id,
+        interaction.user.display_name,
+    )
     assert dispatched_request == request
     await reply_target.reply("reminder set")
     interaction.followup.send.assert_awaited_once_with("reminder set")
@@ -126,11 +146,17 @@ async def test_handles_reminder_delivery_without_an_interaction():
 
     await handler.handle(
         DiscordEvent.REMIND_DELIVER(
-            Remind.DeliverPayload(777, 222, "take a break")
+            Remind.DeliverPayload(
+                777,
+                Author(222, "Codes"),
+                "take a break",
+            )
         )
     )
 
-    message, channel, creator_id = remind.deliver_reminder.await_args.args
+    message, channel, author = (
+        remind.deliver_reminder.await_args.args
+    )
     assert message == "take a break"
     assert channel is not None
-    assert creator_id == 222
+    assert author == Author(222, "Codes")

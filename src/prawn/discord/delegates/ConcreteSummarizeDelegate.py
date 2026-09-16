@@ -13,6 +13,7 @@ from prawn.discord.adapters import (
     MessageableChannelFetcher,
 )
 from prawn.discord.DiscordSessionFactory import DiscordSessionFactory
+from prawn.discord.DiscordEvent import Author
 from prawn.discord.DiscordQueuedEventHandler import DiscordQueuedEventHandler
 from prawn.primitives import LanguageModel
 from prawn.protocols import Replyable
@@ -33,6 +34,7 @@ class ConcreteSummarizeDelegate(DiscordQueuedEventHandler.SummarizeDelegate):
     async def summarize(
         self,
         channel_id: int,
+        author: Author,
         timeframe: str | None,
         reply_target: Replyable,
     ) -> None:
@@ -65,6 +67,7 @@ class ConcreteSummarizeDelegate(DiscordQueuedEventHandler.SummarizeDelegate):
         )
 
         await session.input(
+            f"[{author.display_name or 'NO AUTHOR'} ({author.id})] "
             "Summarize recent activity in this channel. "
             f"Requested timeframe: {requested_timeframe}. "
             "Call fetch_message_history with a duration and unit matching "
