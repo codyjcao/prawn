@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 import discord
 
-from prawn.discord.DiscordEvent import ScheduleEvent
+from prawn.discord.DiscordEvent import Author, ScheduleEvent
 from prawn.discord.DiscordSessionFactory import DiscordSessionFactory
 from prawn.discord.DiscordQueuedEventHandler import DiscordQueuedEventHandler
 from prawn.protocols import Replyable, ScheduledEventCreator
@@ -45,13 +45,15 @@ class ConcreteScheduleEventDelegate(
         scheduled_event_creator: ScheduledEventCreator[
             ScheduleEvent.Request.Location
         ],
+        author: Author,
         request: ScheduleEvent.Request,
         reply_target: Replyable,
     ) -> None:
         session = self.__session_factory()
         current_time = datetime.now(timezone.utc)
         await session.input(
-            self.PROMPT.format(
+            f"[{author.display_name or 'NO AUTHOR'} ({author.id})] "
+            + self.PROMPT.format(
                 current_time=current_time.isoformat(),
                 when=request.when,
                 description=request.description or "(none provided)",

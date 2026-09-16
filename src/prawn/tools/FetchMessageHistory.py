@@ -1,12 +1,12 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from typing import Any
+from typing import Any, Protocol
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 
 from prawn.primitives import LanguageModel
-from prawn.protocols import HistoryFetchable, Message
+from prawn.protocols import HistoryFetchable, MessageProtocol
 
 MAX_LOOKBACK = timedelta(days=7)
 MAX_MESSAGES = 500
@@ -19,8 +19,19 @@ class TimeUnit(str, Enum):
     DAYS = "days"
 
 
+class TextWithImageUrls(Protocol):
+    @property
+    def text(self) -> str: ...
+
+    @property
+    def image_urls(self) -> tuple[str, ...]: ...
+
+
 class FetchMessageHistoryTool(LanguageModel.Tool):
-    def __init__(self, channel: HistoryFetchable[Message]):
+    def __init__(
+        self,
+        channel: HistoryFetchable[MessageProtocol[TextWithImageUrls]],
+    ):
         self.__channel = channel
 
     @property
@@ -72,12 +83,17 @@ class FetchMessageHistoryTool(LanguageModel.Tool):
                 "No message history found in that time window."
             )
 
-        text = "\n".join(
-            f"[{message.author}] {message.content}"
+        text = "### Message History\n"
+        text += "\n".join(
+            f"{message.timestamp:%Y-%m-%d %H:%M} "
+            f"[{message.author}] {message.content.text} "
+            f"(image urls: {", ".join(message.content.image_urls)})"
             for message in messages
         )
         image_urls = tuple(
-            url for message in messages for url in message.image_urls
+            url
+            for message in messages
+            for url in message.content.image_urls
         )[:MAX_IMAGES]
 
         return LanguageModel.Tool.Result(text, image_urls)

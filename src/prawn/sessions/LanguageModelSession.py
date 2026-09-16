@@ -118,7 +118,9 @@ class LanguageModelSession:
                                 )
                             logger.info("Calling tool %s", name)
                             logger.debug(
-                                "Calling tool %s with args %r", name, args
+                                "Tool call arguments tool=%s args=%r",
+                                name,
+                                args,
                             )
                             try:
                                 result = await tool_caller(name, args)
@@ -270,6 +272,11 @@ iterations"
                     payload=(_id, name, args),
                 ):
                     if tool_caller is not None:
+                        logger.debug(
+                            "Tool call arguments tool=%s args=%r",
+                            name,
+                            args,
+                        )
                         await tool_caller(_id, name, args)
                 case LanguageModel.ContextItem.Content(
                     kind=LanguageModel.ContextItem.Content.TEXT, 

@@ -4,8 +4,10 @@
 import asyncio
 import logging
 import os
+from contextlib import AsyncExitStack
 
 import discord
+import psycopg
 from dotenv import load_dotenv
 
 from prawn.discord import (
@@ -34,7 +36,9 @@ from prawn.primitives import (
     ConcreteLanguageModelPrimitives,
     LanguageModelType,
 )
+from prawn.repositories import PostgresRiotIdRepository
 from prawn.tools import (
+    LookupRiotIdTool,
     create_league_tool_map,
     create_opgg_client,
     create_valorant_tool_map,
@@ -84,7 +88,13 @@ async def main() -> None:
     opgg_client = create_opgg_client()
 
     logger.info("Connecting OPGG MCP client...")
-    async with opgg_client:
+    async with AsyncExitStack() as stack:
+        database_connection = psycopg.connect(os.environ["SUPABASE_URL"])
+        stack.callback(database_connection.close)
+        lookup_riot_id_tool = LookupRiotIdTool(
+            PostgresRiotIdRepository(database_connection)
+        )
+        await stack.enter_async_context(opgg_client)
         logger.info("Loading OPGG tool maps...")
         league_tool_map = await create_league_tool_map(opgg_client)
         valorant_tool_map = await create_valorant_tool_map(opgg_client)
@@ -102,6 +112,7 @@ async def main() -> None:
                     Ask.Request.Mode.LOL: league_tool_map,
                     Ask.Request.Mode.VALORANT: valorant_tool_map,
                 },
+                lookup_riot_id_tool,
             ),
             ConcreteRemindDelegate(session_factory, reminder_timer),
             ConcreteScheduleEventDelegate(session_factory),

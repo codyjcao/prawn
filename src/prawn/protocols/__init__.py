@@ -3,6 +3,7 @@
 
 from .ScheduledEventCreator import *
 from .HistoryFetchable import *
+from .MessageProtocol import *
 from .AsyncPuttable import *
 from .AsyncRunnable import *
 from .AsyncGettable import *
@@ -14,4 +15,3 @@ from .EventTimer import *
 from .Replyable import *
 from .Sendable import *
 from .Fetcher import *
-from .Message import *

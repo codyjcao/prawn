@@ -4,33 +4,38 @@
 __all__ = ("DiscordMessage",)
 
 from datetime import datetime
+from typing import NamedTuple
 
-from discord import Attachment, Message
+from discord import Attachment, Message as DiscordAPIMessage
 
-from prawn.protocols import Message as MessageProtocol
+from prawn.protocols import MessageProtocol
 
 
-class DiscordMessage(MessageProtocol[str]):
-    def __init__(self, message: Message):
+class Content(NamedTuple):
+    text: str
+    image_urls: tuple[str, ...] = ()
+
+
+class DiscordMessage(MessageProtocol[Content]):
+    def __init__(self, message: DiscordAPIMessage):
         self.__backing_message = message
 
     @property
     def author(self) -> str:
         return self.__backing_message.author.display_name
-    
+
     @property
-    def content(self) -> str:
+    def content(self) -> Content:
         text = self.__backing_message.content
         image_notes = [
             f"(image attached: {attachment.filename})"
             for attachment in self.__image_attachments
         ]
-        return " ".join([text, *image_notes]).strip()
-
-    @property
-    def image_urls(self) -> tuple[str, ...]:
-        return tuple(
-            attachment.url for attachment in self.__image_attachments
+        return Content(
+            text=" ".join([text, *image_notes]).strip(),
+            image_urls=tuple(
+                attachment.url for attachment in self.__image_attachments
+            ),
         )
 
     @property

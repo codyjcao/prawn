@@ -149,7 +149,11 @@ def make_attachment(filename="cat.png", url=None, content_type="image/png"):
 
 
 def make_discord_message(
-    content="!ping", author_name="Codes", is_bot=False, attachments=()
+    content="!ping",
+    author_name="Codes",
+    author_id=111,
+    is_bot=False,
+    attachments=(),
 ):
     """A raw discord.Message-shaped mock, for testing the DiscordMessage
     adapter that wraps it into the Message protocol."""
@@ -158,6 +162,7 @@ def make_discord_message(
     msg.content = content
     msg.created_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
     msg.author.display_name = author_name
+    msg.author.id = author_id
     msg.author.bot = is_bot
     msg.attachments = list(attachments)
     return msg
@@ -165,13 +170,18 @@ def make_discord_message(
 
 @dataclass
 class FakeMessage:
-    """A Message protocol-conforming fake, decoupled from Discord."""
+    """A Message-conforming fake, decoupled from Discord."""
+
+    @dataclass(frozen=True)
+    class Content:
+        text: str
+        image_urls: tuple[str, ...] = ()
+
     author: str
-    content: str
+    content: Content
     timestamp: datetime = field(
         default=datetime(2026, 1, 1, tzinfo=timezone.utc)
     )
-    image_urls: tuple[str, ...] = field(default=())
 
 
 _UNSET = object()
@@ -202,8 +212,7 @@ def make_discord_interaction(channel=_UNSET, guild=_UNSET):
 
 
 def make_channel_with_history(messages: list) -> MagicMock:
-    """A HistoryFetchable[Message]-shaped fake yielding pre-built items,
-    oblivious to Discord."""
+    """A history source yielding Message-shaped items."""
     channel = MagicMock()
 
     async def _history(*, after=None, oldest_first=None, limit=None, **_kw):

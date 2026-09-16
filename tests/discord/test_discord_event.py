@@ -4,6 +4,7 @@
 import pytest
 
 from prawn.discord.DiscordEvent import (
+    Author,
     Ask,
     DiscordEvent,
     LFG,
@@ -12,6 +13,15 @@ from prawn.discord.DiscordEvent import (
     Summarize,
 )
 from tests.conftest import make_discord_interaction
+
+
+def test_author_can_be_created_from_an_interaction():
+    interaction = make_discord_interaction()
+
+    assert Author.from_interaction(interaction) == Author(
+        interaction.user.id,
+        interaction.user.display_name,
+    )
 
 
 def test_interaction_backed_variants_expose_their_channel_id():
@@ -29,13 +39,14 @@ def test_delivery_variant_exposes_its_channel_id():
     event = DiscordEvent.REMIND_DELIVER(
         Remind.DeliverPayload(
             channel_id=777,
-            creator_id=222,
+            author=Author(222, "Codes"),
             message="take a break",
         )
     )
 
     assert event.kind is DiscordEvent.REMIND_DELIVER
     assert event.channel_id == 777
+    assert event.payload.author == Author(222, "Codes")
 
 
 def test_payload_shapes_require_interactions_for_user_commands():
@@ -75,6 +86,11 @@ def test_payload_shapes_require_interactions_for_user_commands():
     )
 
     assert all(event.payload.interaction is interaction for event in events)
+    assert all(
+        event.payload.author
+        == Author(interaction.user.id, interaction.user.display_name)
+        for event in events
+    )
 
 
 def test_channel_id_rejects_an_interaction_without_a_channel():
@@ -85,11 +101,14 @@ def test_channel_id_rejects_an_interaction_without_a_channel():
         _ = event.channel_id
 
 
-def test_remind_payload_reads_creator_id_from_interaction():
+def test_remind_payload_reads_author_from_interaction():
     interaction = make_discord_interaction()
     payload = Remind.Payload(
         interaction,
         Remind.Request("take a break", None, None),
     )
 
-    assert payload.creator_id == interaction.user.id
+    assert payload.author == Author(
+        interaction.user.id,
+        interaction.user.display_name,
+    )
