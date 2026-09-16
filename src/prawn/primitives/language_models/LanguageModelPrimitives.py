@@ -16,6 +16,11 @@ class LanguageModelType(Enum):
     CLI = auto()
 
 
+class ToolResult(NamedTuple):
+    text: str
+    image_urls: tuple[str, ...] = ()
+
+
 class LanguageModel(Protocol):
     @runtime_checkable
     class Tool(Protocol):
@@ -25,9 +30,7 @@ class LanguageModel(Protocol):
             data_type: Type[Any]
             is_required: bool
 
-        class Result(NamedTuple):
-            text: str
-            image_urls: tuple[str, ...] = ()
+        Result = ToolResult
 
         Executor = Callable[[str, dict[str, Any]], Awaitable[Result]]
 
@@ -52,7 +55,7 @@ class LanguageModel(Protocol):
             IMAGE_URL = str
             STRUCTURE = dict[str, Any]
             TOOL_CALL = tuple[str, str, dict[str, Any]]  # (id, fn_name, args)
-            TOOL_RESULT = tuple[str, Any]                # (id, Tool.Result)
+            TOOL_RESULT = tuple[str, ToolResult]         # (id, Tool.Result)
             METADATA = None
 
         @property
