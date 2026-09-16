@@ -8,7 +8,7 @@ from typing import NamedTuple
 
 from discord import Attachment, Message as DiscordAPIMessage
 
-from prawn.protocols import Message
+from prawn.protocols import MessageProtocol
 
 
 class Content(NamedTuple):
@@ -16,7 +16,7 @@ class Content(NamedTuple):
     image_urls: tuple[str, ...] = ()
 
 
-class DiscordMessage(Message[Content]):
+class DiscordMessage(MessageProtocol[Content]):
     def __init__(self, message: DiscordAPIMessage):
         self.__backing_message = message
 

@@ -38,11 +38,9 @@ Messages or other events from users will come in the form of the following:
 ```
 
 If there's no speaker name/id or it's an authorless event, then the name will \
-appear as `NO AUTHOR`. Don't repeat their name when responding to their \
-inquiries.
+appear as `NO AUTHOR`.
 
 ## Other Instructions
 * DO NOT propose any questions that you can follow up with.
-* Treat every query as a one-turn conversation
-* Condense your answer to bullet-points or a small blurb when possible.
+* Treat every query as a one-turn conversation.
 """

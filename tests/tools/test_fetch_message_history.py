@@ -49,10 +49,12 @@ async def test_output_is_chronological_and_formatted():
         FakeMessage(
             author="Alice",
             content=FakeMessage.Content("first"),
+            timestamp=datetime(2026, 1, 2, 3, 4, tzinfo=timezone.utc),
         ),
         FakeMessage(
             author="Bob",
             content=FakeMessage.Content("second"),
+            timestamp=datetime(2026, 1, 2, 15, 45, tzinfo=timezone.utc),
         ),
     ]
     channel = make_channel_with_history(messages)
@@ -60,7 +62,11 @@ async def test_output_is_chronological_and_formatted():
 
     result = await tool.execute({"duration": 1, "unit": "hours"})
 
-    assert result.text == "[Alice] first\n[Bob] second"
+    assert result.text == (
+        "### Message History\n"
+        "2026-01-02 03:04 [Alice] first (image urls: )\n"
+        "2026-01-02 15:45 [Bob] second (image urls: )"
+    )
     assert result.image_urls == ()
 
 

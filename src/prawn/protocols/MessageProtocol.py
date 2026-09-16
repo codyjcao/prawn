@@ -1,13 +1,13 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-__all__ = ("Message",)
+__all__ = ("MessageProtocol",)
 
 from datetime import datetime
 from typing import Protocol
 
 
-class Message[ContentType](Protocol):
+class MessageProtocol[ContentType](Protocol):
     @property
     def author(self) -> str: ...
 

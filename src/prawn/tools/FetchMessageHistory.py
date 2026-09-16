@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from enum import Enum
 
 from prawn.primitives import LanguageModel
-from prawn.protocols import HistoryFetchable, Message
+from prawn.protocols import HistoryFetchable, MessageProtocol
 
 MAX_LOOKBACK = timedelta(days=7)
 MAX_MESSAGES = 500
@@ -19,7 +19,7 @@ class TimeUnit(str, Enum):
     DAYS = "days"
 
 
-class _TextWithImageUrls(Protocol):
+class TextWithImageUrls(Protocol):
     @property
     def text(self) -> str: ...
 
@@ -30,7 +30,7 @@ class _TextWithImageUrls(Protocol):
 class FetchMessageHistoryTool(LanguageModel.Tool):
     def __init__(
         self,
-        channel: HistoryFetchable[Message[_TextWithImageUrls]],
+        channel: HistoryFetchable[MessageProtocol[TextWithImageUrls]],
     ):
         self.__channel = channel
 
@@ -83,8 +83,11 @@ class FetchMessageHistoryTool(LanguageModel.Tool):
                 "No message history found in that time window."
             )
 
-        text = "\n".join(
-            f"[{message.author}] {message.content.text}"
+        text = "### Message History\n"
+        text += "\n".join(
+            f"{message.timestamp:%Y-%m-%d %H:%M} "
+            f"[{message.author}] {message.content.text} "
+            f"(image urls: {", ".join(message.content.image_urls)})"
             for message in messages
         )
         image_urls = tuple(

@@ -1,3 +1,4 @@
+import logging
 from typing import Any, cast
 from unittest.mock import AsyncMock
 
@@ -82,7 +83,7 @@ async def test_respond_no_tools_returns_text():
     assert await session.respond() == "mock response"
 
 
-async def test_respond_tool_call_executes_and_returns_text():
+async def test_respond_tool_call_executes_and_logs_arguments(caplog):
     tool = MockTool("get_weather")
     tool_caller = make_tool_caller(
         get_weather=LanguageModel.Tool.Result("sunny")
@@ -94,10 +95,21 @@ async def test_respond_tool_call_executes_and_returns_text():
     session = LanguageModelSession(cast(LanguageModel, model))
     await session.input("What's the weather?")
 
-    result = await session.respond(tool_caller=tool_caller, tools=[tool])
+    with caplog.at_level(
+        logging.DEBUG,
+        logger="prawn.sessions.LanguageModelSession",
+    ):
+        result = await session.respond(
+            tool_caller=tool_caller,
+            tools=[tool],
+        )
 
     assert result == "It is sunny in NYC."
     tool_caller.assert_awaited_once_with("get_weather", {"city": "NYC"})
+    assert (
+        "Tool call arguments tool=get_weather args={'city': 'NYC'}"
+        in caplog.text
+    )
 
 
 async def test_respond_multiple_tool_calls_in_one_turn():

@@ -3,10 +3,7 @@
 
 from datetime import datetime, timezone
 
-from prawn.discord.adapters import (
-    ChannelBackedHistoryFetchable,
-    DiscordMessage,
-)
+from prawn.discord.adapters import ChannelBackedHistoryFetchable
 from tests.conftest import make_discord_channel, make_discord_message
 
 
@@ -20,9 +17,9 @@ async def test_history_wraps_raw_messages_as_message_protocol():
 
     messages = [m async for m in channel.fetch_history(limit=10)]
 
-    assert [(m.author, m.content) for m in messages] == [
-        ("Alice", DiscordMessage.Content("[Alice (111)]first")),
-        ("Bob", DiscordMessage.Content("[Bob (111)]second")),
+    assert [(m.author, m.content.text) for m in messages] == [
+        ("Alice", "first"),
+        ("Bob", "second"),
     ]
 
 

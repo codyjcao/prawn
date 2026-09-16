@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+__all__ = ("LookupRiotIdTool",)
+
 from typing import Any
 
 from prawn.primitives import LanguageModel

@@ -14,9 +14,8 @@ def test_author_reads_display_name():
 def test_content_reads_message_content():
     raw = make_discord_message(content="hello there")
     message = DiscordMessage(message=raw)
-    assert message.content == DiscordMessage.Content(
-        "[Codes (111)]hello there"
-    )
+    assert message.content.text == "hello there"
+    assert message.content.image_urls == ()
 
 
 def test_timestamp_reads_created_at():
@@ -31,9 +30,8 @@ def test_bot_authored_messages_are_not_filtered():
     )
     message = DiscordMessage(message=raw)
     assert message.author == "Bot"
-    assert message.content == DiscordMessage.Content(
-        "[Bot (111)]bot reply"
-    )
+    assert message.content.text == "bot reply"
+    assert message.content.image_urls == ()
 
 
 def test_content_notes_image_attachment_with_no_caption():
@@ -41,9 +39,9 @@ def test_content_notes_image_attachment_with_no_caption():
         content="", attachments=[make_attachment(filename="cat.png")]
     )
     message = DiscordMessage(message=raw)
-    assert message.content == DiscordMessage.Content(
-        "[Codes (111)](image attached: cat.png)",
-        ("https://cdn.discord.example/cat.png",),
+    assert message.content.text == "(image attached: cat.png)"
+    assert message.content.image_urls == (
+        "https://cdn.discord.example/cat.png",
     )
 
 
@@ -53,9 +51,11 @@ def test_content_appends_image_note_after_caption_text():
         attachments=[make_attachment(filename="cat.png")],
     )
     message = DiscordMessage(message=raw)
-    assert message.content == DiscordMessage.Content(
-        "[Codes (111)]check this out (image attached: cat.png)",
-        ("https://cdn.discord.example/cat.png",),
+    assert message.content.text == (
+        "check this out (image attached: cat.png)"
+    )
+    assert message.content.image_urls == (
+        "https://cdn.discord.example/cat.png",
     )
 
 
@@ -69,9 +69,8 @@ def test_content_ignores_non_image_attachments():
         ],
     )
     message = DiscordMessage(message=raw)
-    assert message.content == DiscordMessage.Content(
-        "[Codes (111)]here's the doc"
-    )
+    assert message.content.text == "here's the doc"
+    assert message.content.image_urls == ()
 
 
 def test_content_contains_urls_of_image_attachments_only():
