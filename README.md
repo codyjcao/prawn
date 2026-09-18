@@ -34,9 +34,9 @@ running operations flow through a concurrent worker pool.
   per-feature delegates and supplies the Discord capabilities each operation
   requires. Delayed reminders re-enter through the dispatcher.
 - **Language models** (`LanguageModelPrimitives`) — a pluggable
-  `LanguageModel` abstraction with interchangeable backends (OpenAI API,
-  local CLI-driven model), so the assistant's provider can be swapped
-  without touching command logic.
+  `LanguageModel` abstraction with interchangeable backends (OpenAI,
+  OpenRouter, local CLI-driven model), so the assistant's provider can be
+  swapped without touching command logic.
 - **MCP tools** (`prawn.tools.mcp`) — a Model Context Protocol client
   supporting both stdio and HTTP transports, used to expose external
   tool calls (e.g. game-stat lookups) to the language model.
@@ -64,11 +64,17 @@ running operations flow through a concurrent worker pool.
    ```
    DISCORD_BOT_TOKEN=your-discord-bot-token
    DISCORD_GUILD_ID=your-discord-server-id
+   LANGUAGE_MODEL=GPT_5_4
    OPENAI_API_KEY=your-openai-api-key
+   OPENROUTER_API_KEY=your-openrouter-api-key
    SUPABASE_URL=your-postgres-connection-string
    DISCORD_EVENT_WORKERS=4  # optional, defaults to 4
    LOG_LEVEL=INFO  # optional, defaults to INFO
    ```
+
+   `LANGUAGE_MODEL` defaults to `GPT_5_4`. Set it to
+   `GEMMA_4_26B_A4B` to use OpenRouter. Only the API key for the selected
+   model's provider is required.
 
 3. Run the bot:
 

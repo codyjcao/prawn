@@ -11,6 +11,7 @@ from tagged_enum import TaggedEnum
 class LanguageModelType(Enum):
     GPT_5_4 = auto()
     GPT_5_4_MINI = auto()
+    GEMMA_4_26B_A4B = auto()
 
     # for testing
     CLI = auto()

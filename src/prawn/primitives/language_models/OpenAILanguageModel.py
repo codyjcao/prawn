@@ -13,7 +13,7 @@ from pydantic import (
     BaseModel,
     Field,
 )
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, omit
 from openai.types.responses import (
     ResponseFunctionToolCall,
     ResponseFunctionWebSearch,
@@ -121,7 +121,12 @@ class OpenAILanguageModel(LanguageModel):
         enable_web_search: bool = True,
     ):
         self._model_type = model_type
-        self._client = AsyncOpenAI(api_key=api_key)
+        base_url = self._base_url_for_model(model_type)
+        self._client = (
+            AsyncOpenAI(api_key=api_key)
+            if base_url is None
+            else AsyncOpenAI(api_key=api_key, base_url=base_url)
+        )
         self._enable_web_search = enable_web_search
 
     def make_context_item(
@@ -169,7 +174,7 @@ class OpenAILanguageModel(LanguageModel):
             temperature if self._supports_temperature_and_top_p else None
         )
         input_top_p = top_p if self._supports_temperature_and_top_p else None
-        input_tools: list[dict[str, Any]] | None = (
+        input_tools: list[dict[str, Any]] = (
             [self._serialize_tool(tool) for tool in tools]
             if tools is not None
             else []
@@ -179,8 +184,7 @@ class OpenAILanguageModel(LanguageModel):
             and self._enable_web_search
             and self._supports_web_search
         ):
-            input_tools.append({"type": "web_search"})
-        input_tools = input_tools or None
+            input_tools.append(self._web_search_tool)
 
         model_type = self._model_type_id
         previous_response_id = (last_response_token.id
@@ -189,13 +193,17 @@ class OpenAILanguageModel(LanguageModel):
 
         response: Response = await self._client.responses.create(
             input=input_context,
-            previous_response_id=previous_response_id,
-            max_output_tokens=max_output_tokens,
+            previous_response_id=previous_response_id or omit,
+            max_output_tokens=max_output_tokens
+            if max_output_tokens is not None
+            else omit,
             model=model_type,
-            temperature=input_temperature,
-            text=text_config,
-            tools=input_tools,
-            top_p=input_top_p,
+            temperature=input_temperature
+            if input_temperature is not None
+            else omit,
+            text=text_config or omit,
+            tools=input_tools or omit,
+            top_p=input_top_p if input_top_p is not None else omit,
         )
 
         response_items = []
@@ -290,6 +298,16 @@ images: {item.content}")
             ),
         ).model_dump()
 
+    @staticmethod
+    def _base_url_for_model(model_type: LanguageModelType) -> str | None:
+        match model_type:
+            case LanguageModelType.GPT_5_4 | LanguageModelType.GPT_5_4_MINI:
+                return None
+            case LanguageModelType.GEMMA_4_26B_A4B:
+                return "https://openrouter.ai/api/v1"
+            case _:
+                raise ValueError("Invalid model for OpenAI")
+
     @property
     def _model_type_id(self) -> str:
         match self._model_type:
@@ -297,19 +315,23 @@ images: {item.content}")
                 return "gpt-5.4"
             case LanguageModelType.GPT_5_4_MINI:
                 return "gpt-5.4-mini"
+            case LanguageModelType.GEMMA_4_26B_A4B:
+                return "google/gemma-4-26b-a4b-it"
             case _:
-                raise ValueError(f"Model not supported: {self._model_type}")
+                raise ValueError(f"{self._model_type} not valid 🙅🏻‍♂️")
 
     @property
     def _supports_temperature_and_top_p(self) -> bool:
         return self._model_type in (
             LanguageModelType.GPT_5_4,
+            LanguageModelType.GEMMA_4_26B_A4B,
         )
 
     @property
     def supports_images(self) -> bool:
-        return self._model_type not in (
-            LanguageModelType.GPT_5_4_MINI,
+        return self._model_type in (
+            LanguageModelType.GPT_5_4,
+            LanguageModelType.GEMMA_4_26B_A4B,
         )
 
     @property
@@ -317,7 +339,21 @@ images: {item.content}")
         return self._model_type in (
             LanguageModelType.GPT_5_4,
             LanguageModelType.GPT_5_4_MINI,
+            LanguageModelType.GEMMA_4_26B_A4B,
         )
+
+    @property
+    def _web_search_tool(self) -> dict[str, Any]:
+        match self._model_type:
+            case LanguageModelType.GPT_5_4 | LanguageModelType.GPT_5_4_MINI:
+                return {"type": "web_search"}
+            case LanguageModelType.GEMMA_4_26B_A4B:
+                return {
+                    "type": "openrouter:web_search",
+                    "parameters": {"engine": "auto"},
+                }
+            case _:
+                raise ValueError(f"{self._model_type} not a valid model type")
 
 
 class OpenAIContextItem(LanguageModel.ContextItem):
