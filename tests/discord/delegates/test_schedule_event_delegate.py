@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import discord
 
-from prawn.discord.DiscordEvent import Author, ScheduleEvent
-from prawn.discord.delegates.ConcreteScheduleEventDelegate import (
+from prawn_discord.DiscordEvent import Author, ScheduleEvent
+from prawn_discord.delegates.ConcreteScheduleEventDelegate import (
     ConcreteScheduleEventDelegate,
     ScheduledEventTiming,
 )

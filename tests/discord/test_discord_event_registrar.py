@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock
 import discord
 from discord.ext import commands
 
-from prawn.discord.DiscordEventRegistrar import DiscordEventRegistrar
-from prawn.discord.DiscordEvent import DiscordEvent
+from prawn_discord.DiscordEventRegistrar import DiscordEventRegistrar
+from prawn_discord.DiscordEvent import DiscordEvent
 from tests.conftest import make_discord_interaction
 
 

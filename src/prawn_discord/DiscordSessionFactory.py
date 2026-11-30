@@ -43,4 +43,6 @@ appear as `NO AUTHOR`.
 ## Other Instructions
 * DO NOT propose any questions that you can follow up with.
 * Treat every query as a one-turn conversation.
+* For inquiries that require context about the outside world, use the web \
+search tool
 """

@@ -18,7 +18,7 @@ from uuid import UUID, uuid4
 import discord
 from discord.abc import Messageable
 
-from prawn.discord.DiscordEvent import LFG
+from prawn_discord.DiscordEvent import LFG
 from prawn.protocols import Fetcher
 
 from .LFGView import LFGView

@@ -3,8 +3,8 @@
 
 from unittest.mock import AsyncMock, MagicMock
 
-from prawn.discord.adapters import InteractionBackedReplyable
-from prawn.discord.DiscordEvent import (
+from prawn_discord.adapters import InteractionBackedReplyable
+from prawn_discord.DiscordEvent import (
     Author,
     Ask,
     DiscordEvent,
@@ -12,7 +12,7 @@ from prawn.discord.DiscordEvent import (
     ScheduleEvent,
     Summarize,
 )
-from prawn.discord.DiscordQueuedEventHandler import DiscordQueuedEventHandler
+from prawn_discord.DiscordQueuedEventHandler import DiscordQueuedEventHandler
 from tests.conftest import make_discord_interaction
 
 

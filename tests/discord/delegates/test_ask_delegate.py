@@ -3,8 +3,8 @@
 
 from unittest.mock import AsyncMock, MagicMock, call
 
-from prawn.discord.delegates import ConcreteAskDelegate
-from prawn.discord.DiscordEvent import Ask, Author
+from prawn_discord.delegates import ConcreteAskDelegate
+from prawn_discord.DiscordEvent import Ask, Author
 from prawn.primitives import LanguageModel
 from tests.conftest import FakeToolMap
 

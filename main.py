@@ -10,7 +10,7 @@ import discord
 import psycopg
 from dotenv import load_dotenv
 
-from prawn.discord import (
+from prawn_discord import (
     Ask,
     DiscordEvent,
     DiscordEventDispatcher,
@@ -19,14 +19,14 @@ from prawn.discord import (
     DiscordSessionFactory,
     PrawnClient,
 )
-from prawn.discord.adapters import (
+from prawn_discord.adapters import (
     ChannelBackedSendable,
     DiscordScheduledEventCreator,
     InteractionBackedReplyable,
     MessageableChannelFetcher,
 )
-from prawn.discord.commands.lfg import LFGService
-from prawn.discord.delegates import (
+from prawn_discord.commands.lfg import LFGService
+from prawn_discord.delegates import (
     ConcreteAskDelegate,
     ConcreteRemindDelegate,
     ConcreteScheduleEventDelegate,
@@ -59,11 +59,7 @@ async def main() -> None:
     openai_api_key = os.environ.get("OPENAI_API_KEY")
     openrouter_api_key = os.environ.get("OPENROUTER_API_KEY")
 
-    language_model_type = LanguageModelType[
-        os.environ.get("LANGUAGE_MODEL", LanguageModelType.GPT_5_4.name)
-        .strip()
-        .upper()
-    ]
+    language_model_type = LanguageModelType.GPT_5_4
 
     guild_id = int(os.environ["DISCORD_GUILD_ID"])
     num_workers = int(os.environ.get("DISCORD_EVENT_WORKERS", "4"))

@@ -9,7 +9,7 @@ import discord
 from discord import app_commands
 from discord.app_commands import CommandTree
 
-from prawn.discord.DiscordEvent import DiscordEvent, ScheduleEvent
+from prawn_discord.DiscordEvent import DiscordEvent, ScheduleEvent
 
 from .AbstractCommandBuilder import AbstractCommandBuilder
 

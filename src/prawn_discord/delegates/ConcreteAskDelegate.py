@@ -9,9 +9,9 @@ from typing import Any, Mapping
 from prawn.primitives import LanguageModel
 from prawn.tools import MCPToolMap, LookupRiotIdTool
 from prawn.protocols import Replyable
-from prawn.discord.DiscordEvent import Ask, Author
-from prawn.discord.DiscordSessionFactory import DiscordSessionFactory
-from prawn.discord.DiscordQueuedEventHandler import DiscordQueuedEventHandler
+from prawn_discord.DiscordEvent import Ask, Author
+from prawn_discord.DiscordSessionFactory import DiscordSessionFactory
+from prawn_discord.DiscordQueuedEventHandler import DiscordQueuedEventHandler
 
 logger = logging.getLogger(__name__)
 

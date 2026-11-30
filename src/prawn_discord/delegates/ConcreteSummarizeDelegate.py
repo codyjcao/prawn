@@ -8,13 +8,13 @@ from typing import Any
 
 import discord
 
-from prawn.discord.adapters import (
+from prawn_discord.adapters import (
     ChannelBackedHistoryFetchable,
     MessageableChannelFetcher,
 )
-from prawn.discord.DiscordSessionFactory import DiscordSessionFactory
-from prawn.discord.DiscordEvent import Author
-from prawn.discord.DiscordQueuedEventHandler import DiscordQueuedEventHandler
+from prawn_discord.DiscordSessionFactory import DiscordSessionFactory
+from prawn_discord.DiscordEvent import Author
+from prawn_discord.DiscordQueuedEventHandler import DiscordQueuedEventHandler
 from prawn.primitives import LanguageModel
 from prawn.protocols import Replyable
 from prawn.tools import FetchMessageHistoryTool

@@ -3,8 +3,8 @@
 
 from unittest.mock import AsyncMock, MagicMock
 
-from prawn.discord.delegates import ConcreteSummarizeDelegate
-from prawn.discord.DiscordEvent import Author
+from prawn_discord.delegates import ConcreteSummarizeDelegate
+from prawn_discord.DiscordEvent import Author
 from prawn.tools import FetchMessageHistoryTool
 
 

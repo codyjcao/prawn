@@ -16,8 +16,6 @@ from prawn.primitives import (
 )
 from prawn.sessions import LanguageModelSession
 
-logger = logging.getLogger(__name__)
-
 
 async def language_model_test(model_type: LanguageModelType):
     load_dotenv()
@@ -28,24 +26,24 @@ async def language_model_test(model_type: LanguageModelType):
 
     session = LanguageModelSession(language_model)
 
-    logger.info("Just starting...")
+    print("Just starting...")
     
     await session.input(
         "Rate a random film", 
         role=LanguageModel.ContextItem.Role.SYSTEM
     )
 
-    logger.info("Command given")
+    print("Command given")
 
     @dataclass(frozen=True)
     class Structure:
         film_name: str
         rating: float
 
-    logger.info("Need structure")
+    print("Need structure")
     structure = await session.output(Structure)
 
-    logger.info(f"{structure.film_name} gets a rating of {structure.rating}")
+    print(f"{structure.film_name} gets a rating of {structure.rating}")
 
     class FakeTool(LanguageModel.Tool):
         @property
@@ -77,7 +75,7 @@ async def language_model_test(model_type: LanguageModelType):
             )
         raise ValueError(f"TOOL NOT CALLED CORRECTLY: {name}, {args}")
 
-    logger.info("Time to call tools")
+    print("Time to call tools")
 
     await session.input(
         "Now find the rating for `The Godfather`",
@@ -86,8 +84,13 @@ async def language_model_test(model_type: LanguageModelType):
 
     response = await session.respond(executor, [FakeTool()], 2)
 
-    logger.info(f"Response: {response}")
+    print(response)
+
+    await session.input("Use web search to find today's date")
+
+    response = await session.respond(max_iterations=2)
 
 
 if __name__ == "__main__":
+    logging.basicConfig(format='%(asctime)s %(message)s')
     asyncio.run(language_model_test(LanguageModelType.GEMMA_4_26B_A4B))

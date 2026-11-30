@@ -24,6 +24,11 @@ running operations flow through a concurrent worker pool.
 
 ## Architecture
 
+- **Infrastructure** (`prawn`) — reusable language-model, tool, repository,
+  protocol, session, timer, and worker-pool building blocks.
+- **Discord application** (`prawn_discord`) — the bot built on top of the
+  `prawn` infrastructure, including its events, commands, delegates, and
+  Discord-specific adapters.
 - **Routing** (`DiscordEventDispatcher`) — the single ingress point for
   typed Discord events. LFG events are handled directly, while all other
   events are placed on the asynchronous work queue.

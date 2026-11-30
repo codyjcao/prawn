@@ -6,11 +6,11 @@ from unittest.mock import AsyncMock, MagicMock
 
 import discord
 
-from prawn.discord.delegates.ConcreteRemindDelegate import (
+from prawn_discord.delegates.ConcreteRemindDelegate import (
     ConcreteRemindDelegate,
     ReminderOutput,
 )
-from prawn.discord.DiscordEvent import Author, DiscordEvent, Remind
+from prawn_discord.DiscordEvent import Author, DiscordEvent, Remind
 
 
 def make_delegate(reminder_output: ReminderOutput):

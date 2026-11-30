@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from prawn.discord.adapters import DiscordMessage
+from prawn_discord.adapters import DiscordMessage
 from tests.conftest import make_attachment, make_discord_message
 
 

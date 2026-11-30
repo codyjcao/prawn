@@ -8,7 +8,7 @@ from typing import Protocol
 
 import discord
 
-from prawn.discord.DiscordEvent import (
+from prawn_discord.DiscordEvent import (
     Author,
     Ask,
     DiscordEvent,
