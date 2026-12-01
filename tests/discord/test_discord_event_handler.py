@@ -74,7 +74,7 @@ async def test_handles_summarize_with_reply_target():
 async def test_handles_ask_with_reply_target():
     handler, _, ask, *_ = make_handler()
     interaction = make_discord_interaction()
-    request = Ask.Request("hello", Ask.Request.Mode.GENERAL)
+    request = Ask.Request("hello")
 
     await handler.handle(
         DiscordEvent.ASK(Ask.Payload(interaction, request))

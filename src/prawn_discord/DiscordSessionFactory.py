@@ -7,23 +7,6 @@ from prawn.primitives import LanguageModel
 from prawn.sessions import LanguageModelSession
 
 
-class DiscordSessionFactory:
-    """Creates isolated language-model sessions for Discord requests."""
-
-    def __init__(self, language_model: LanguageModel):
-        self.__language_model = language_model
-
-    def __call__(self) -> LanguageModelSession:
-        system_context_item = self.__language_model.make_context_item(
-            role=LanguageModel.ContextItem.Role.SYSTEM,
-            content=LanguageModel.ContextItem.Content.TEXT(SYSTEM_PROMPT),
-        )
-        return LanguageModelSession(
-            language_model=self.__language_model,
-            context=[system_context_item],
-        )
-
-
 SYSTEM_PROMPT = """
 # Personality
 You are an assistant for the Shrimp Gang Discord server. \
@@ -47,3 +30,22 @@ Messages or other events from users will come in the form of the following:
 If there's no speaker name/id or it's an authorless event, then the name will \
 appear as `NO AUTHOR`.
 """
+
+
+class DiscordSessionFactory:
+    """Creates isolated language-model sessions for Discord requests."""
+
+    def __init__(self, language_model: LanguageModel):
+        self.__language_model = language_model
+
+    def __call__(
+        self, *, system_prompt: str = SYSTEM_PROMPT
+    ) -> LanguageModelSession:
+        system_context_item = self.__language_model.make_context_item(
+            role=LanguageModel.ContextItem.Role.SYSTEM,
+            content=LanguageModel.ContextItem.Content.TEXT(system_prompt),
+        )
+        return LanguageModelSession(
+            language_model=self.__language_model,
+            context=[system_context_item],
+        )

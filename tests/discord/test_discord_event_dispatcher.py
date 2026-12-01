@@ -16,7 +16,7 @@ def make_ask_event() -> DiscordEvent:
     return DiscordEvent.ASK(
         Ask.Payload(
             interaction,
-            Ask.Request("hello", Ask.Request.Mode.GENERAL),
+            Ask.Request("hello"),
         )
     )
 
