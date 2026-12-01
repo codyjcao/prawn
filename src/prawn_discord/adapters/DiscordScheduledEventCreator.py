@@ -8,7 +8,7 @@ from datetime import datetime
 import discord
 from discord.ext import commands
 
-from prawn.discord.DiscordEvent import ScheduleEvent
+from prawn_discord.DiscordEvent import ScheduleEvent
 from prawn.protocols import ScheduledEventCreator
 
 

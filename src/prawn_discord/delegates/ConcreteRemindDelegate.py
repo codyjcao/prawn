@@ -9,9 +9,9 @@ from datetime import datetime, timezone
 
 import discord
 
-from prawn.discord.DiscordEvent import Author, Remind, DiscordEvent
-from prawn.discord.DiscordSessionFactory import DiscordSessionFactory
-from prawn.discord.DiscordQueuedEventHandler import DiscordQueuedEventHandler
+from prawn_discord.DiscordEvent import Author, Remind, DiscordEvent
+from prawn_discord.DiscordSessionFactory import DiscordSessionFactory
+from prawn_discord.DiscordQueuedEventHandler import DiscordQueuedEventHandler
 from prawn.protocols import EventTimer, Replyable, Sendable
 
 logger = logging.getLogger(__name__)

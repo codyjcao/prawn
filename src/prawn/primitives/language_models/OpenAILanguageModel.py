@@ -13,7 +13,7 @@ from pydantic import (
     BaseModel,
     Field,
 )
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, omit
 from openai.types.responses import (
     ResponseFunctionToolCall,
     ResponseFunctionWebSearch,
@@ -121,7 +121,12 @@ class OpenAILanguageModel(LanguageModel):
         enable_web_search: bool = True,
     ):
         self._model_type = model_type
-        self._client = AsyncOpenAI(api_key=api_key)
+        base_url = self._base_url_for_model(model_type)
+        self._client = (
+            AsyncOpenAI(api_key=api_key)
+            if base_url is None
+            else AsyncOpenAI(api_key=api_key, base_url=base_url)
+        )
         self._enable_web_search = enable_web_search
 
     def make_context_item(
@@ -142,7 +147,10 @@ class OpenAILanguageModel(LanguageModel):
         temperature: float = 0.1,
         top_p: float = 1.0,
         max_tokens: int | None = None,
-    ) -> tuple[LanguageModel.Context, LanguageModel.ResponseToken]:
+    ) -> tuple[
+        LanguageModel.Context,
+        LanguageModel.ResponseToken | None,
+    ]:
         if tools is not None and output_schema is not None:
             raise ValueError(
                 "Cannot use tools and an output schema in the same invocation"
@@ -151,12 +159,6 @@ class OpenAILanguageModel(LanguageModel):
         input_context = [
             self._serialize_context_item(item) for item in context
         ]
-
-        if (
-            last_response_token is not None
-            and not isinstance(last_response_token, OpenAIResponseToken)
-        ):
-            raise ValueError("Incompatible response token.")
 
         text_config = (
             self._serialize_text_config(output_schema)
@@ -169,7 +171,7 @@ class OpenAILanguageModel(LanguageModel):
             temperature if self._supports_temperature_and_top_p else None
         )
         input_top_p = top_p if self._supports_temperature_and_top_p else None
-        input_tools: list[dict[str, Any]] | None = (
+        input_tools: list[dict[str, Any]] = (
             [self._serialize_tool(tool) for tool in tools]
             if tools is not None
             else []
@@ -179,27 +181,41 @@ class OpenAILanguageModel(LanguageModel):
             and self._enable_web_search
             and self._supports_web_search
         ):
-            input_tools.append({"type": "web_search"})
-        input_tools = input_tools or None
+            input_tools.append(self._web_search_tool)
 
-        model_type = self._model_type_id
-        previous_response_id = (last_response_token.id
-                                if last_response_token is not None
-                                else None)
-
-        response: Response = await self._client.responses.create(
+        request = dict(
             input=input_context,
-            previous_response_id=previous_response_id,
-            max_output_tokens=max_output_tokens,
-            model=model_type,
-            temperature=input_temperature,
-            text=text_config,
-            tools=input_tools,
-            top_p=input_top_p,
+            max_output_tokens=max_output_tokens
+            if max_output_tokens is not None
+            else omit,
+            model=self._model_type_id,
+            temperature=input_temperature
+            if input_temperature is not None
+            else omit,
+            text=text_config or omit,
+            tools=input_tools or omit,
+            top_p=input_top_p if input_top_p is not None else omit,
         )
+
+        match self._model_type:
+            case LanguageModelType.GPT_5_4 | LanguageModelType.GPT_5_4_MINI:
+                response, response_token = await self.__invoke_openai(
+                    request,
+                    last_response_token,
+                )
+            case LanguageModelType.GEMMA_4_26B_A4B:
+                response, response_token = await self.__invoke_openrouter(
+                    request
+                )
+            case _:
+                raise ValueError(f"Unsupported model: {self._model_type}")
 
         response_items = []
         for item in response.output:
+            # The SDK can parse OpenRouter's search event as a message.
+            if getattr(item, "type", None) == "openrouter:web_search":
+                continue
+
             match item:
                 case ResponseOutputMessage():
                     response_items.append(
@@ -246,7 +262,35 @@ class OpenAILanguageModel(LanguageModel):
                     # TODO: log that we skipped an item
                     pass
 
-        return response_items, OpenAIResponseToken(response.id)
+        return response_items, response_token
+
+    async def __invoke_openai(
+        self,
+        request: dict[str, Any],
+        last_response_token: LanguageModel.ResponseToken | None,
+    ) -> tuple[Response, OpenAIResponseToken]:
+        if (
+            last_response_token is not None
+            and not isinstance(last_response_token, OpenAIResponseToken)
+        ):
+            raise ValueError("Incompatible response token.")
+
+        response = await self._client.responses.create(
+            previous_response_id=(
+                last_response_token.id
+                if last_response_token is not None
+                else omit
+            ),
+            **request,
+        )
+        return response, OpenAIResponseToken(response.id)
+
+    async def __invoke_openrouter(
+        self,
+        request: dict[str, Any],
+    ) -> tuple[Response, None]:
+        response = await self._client.responses.create(**request)
+        return response, None
 
     def _serialize_text_config(
         self, output_schema: dict[str, Any]
@@ -290,6 +334,16 @@ images: {item.content}")
             ),
         ).model_dump()
 
+    @staticmethod
+    def _base_url_for_model(model_type: LanguageModelType) -> str | None:
+        match model_type:
+            case LanguageModelType.GPT_5_4 | LanguageModelType.GPT_5_4_MINI:
+                return None
+            case LanguageModelType.GEMMA_4_26B_A4B:
+                return "https://openrouter.ai/api/v1"
+            case _:
+                raise ValueError("Invalid model for OpenAI")
+
     @property
     def _model_type_id(self) -> str:
         match self._model_type:
@@ -297,19 +351,23 @@ images: {item.content}")
                 return "gpt-5.4"
             case LanguageModelType.GPT_5_4_MINI:
                 return "gpt-5.4-mini"
+            case LanguageModelType.GEMMA_4_26B_A4B:
+                return "google/gemma-4-26b-a4b-it"
             case _:
-                raise ValueError(f"Model not supported: {self._model_type}")
+                raise ValueError(f"{self._model_type} not valid 🙅🏻‍♂️")
 
     @property
     def _supports_temperature_and_top_p(self) -> bool:
         return self._model_type in (
             LanguageModelType.GPT_5_4,
+            LanguageModelType.GEMMA_4_26B_A4B,
         )
 
     @property
     def supports_images(self) -> bool:
-        return self._model_type not in (
-            LanguageModelType.GPT_5_4_MINI,
+        return self._model_type in (
+            LanguageModelType.GPT_5_4,
+            LanguageModelType.GEMMA_4_26B_A4B,
         )
 
     @property
@@ -317,7 +375,21 @@ images: {item.content}")
         return self._model_type in (
             LanguageModelType.GPT_5_4,
             LanguageModelType.GPT_5_4_MINI,
+            LanguageModelType.GEMMA_4_26B_A4B,
         )
+
+    @property
+    def _web_search_tool(self) -> dict[str, Any]:
+        match self._model_type:
+            case LanguageModelType.GPT_5_4 | LanguageModelType.GPT_5_4_MINI:
+                return {"type": "web_search"}
+            case LanguageModelType.GEMMA_4_26B_A4B:
+                return {
+                    "type": "openrouter:web_search",
+                    "parameters": {"engine": "exa", "max_results": 5},
+                }
+            case _:
+                raise ValueError(f"{self._model_type} not a valid model type")
 
 
 class OpenAIContextItem(LanguageModel.ContextItem):
@@ -474,7 +546,7 @@ class OpenAIContextItem(LanguageModel.ContextItem):
             case _:
                 raise ValueError
 
-        return model.model_dump()
+        return model.model_dump(exclude_none=True)
 
     @staticmethod
     def __make_text_message(

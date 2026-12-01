@@ -3,7 +3,7 @@
 
 from datetime import datetime, timezone
 
-from prawn.discord.adapters import ChannelBackedHistoryFetchable
+from prawn_discord.adapters import ChannelBackedHistoryFetchable
 from tests.conftest import make_discord_channel, make_discord_message
 
 
