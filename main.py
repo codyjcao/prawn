@@ -59,7 +59,7 @@ async def main() -> None:
     openai_api_key = os.environ.get("OPENAI_API_KEY")
     openrouter_api_key = os.environ.get("OPENROUTER_API_KEY")
 
-    language_model_type = LanguageModelType.GPT_5_4
+    language_model_type = LanguageModelType.GEMMA_4_26B_A4B
 
     guild_id = int(os.environ["DISCORD_GUILD_ID"])
     num_workers = int(os.environ.get("DISCORD_EVENT_WORKERS", "4"))

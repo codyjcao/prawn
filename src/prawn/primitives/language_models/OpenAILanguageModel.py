@@ -212,6 +212,10 @@ class OpenAILanguageModel(LanguageModel):
 
         response_items = []
         for item in response.output:
+            # The SDK can parse OpenRouter's search event as a message.
+            if getattr(item, "type", None) == "openrouter:web_search":
+                continue
+
             match item:
                 case ResponseOutputMessage():
                     response_items.append(

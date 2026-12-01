@@ -7,7 +7,11 @@ from unittest.mock import AsyncMock
 
 import pytest
 from openai import omit
-from openai.types.responses import ResponseFunctionToolCall
+from openai.types.responses import (
+    ResponseFunctionToolCall,
+    ResponseOutputMessage,
+    ResponseOutputText,
+)
 
 from prawn.primitives import (
     LanguageModel,
@@ -57,6 +61,53 @@ async def test_gemma_omits_tools_for_structured_output(
     assert request["text"] is not omit
     assert request["tools"] is omit
     assert response_token is None
+
+
+@pytest.mark.asyncio
+async def test_gemma_skips_openrouter_web_search_event(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The OpenAI SDK can decode this OpenRouter event as a message without content.
+    search_event = ResponseOutputMessage.model_construct(
+        id="search-id",
+        status="completed",
+        type="openrouter:web_search",
+        action={"type": "search", "query": "Today's date"},
+    )
+    answer = ResponseOutputMessage(
+        id="message-id",
+        role="assistant",
+        status="completed",
+        type="message",
+        content=[
+            ResponseOutputText(
+                type="output_text", text="Today is Monday.", annotations=[]
+            )
+        ],
+    )
+    responses = SimpleNamespace(
+        create=AsyncMock(return_value=SimpleNamespace(output=[search_event, answer]))
+    )
+    module = importlib.import_module(
+        "prawn.primitives.language_models.OpenAILanguageModel"
+    )
+    monkeypatch.setattr(
+        module,
+        "AsyncOpenAI",
+        lambda **_kwargs: SimpleNamespace(responses=responses),
+    )
+    model = OpenAILanguageModel(LanguageModelType.GEMMA_4_26B_A4B, "openrouter-key")
+    context = [
+        model.make_context_item(
+            LanguageModel.ContextItem.Role.USER,
+            LanguageModel.ContextItem.Content.TEXT("Use web search to find today's date"),
+        )
+    ]
+
+    items, _ = await model.invoke(context)
+
+    assert len(items) == 1
+    assert items[0].content.payload == "Today is Monday."
 
 
 @pytest.mark.asyncio
