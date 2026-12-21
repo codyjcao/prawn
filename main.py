@@ -11,7 +11,6 @@ import psycopg
 from dotenv import load_dotenv
 
 from prawn_discord import (
-    Ask,
     DiscordEvent,
     DiscordEventDispatcher,
     DiscordEventRegistrar,
@@ -19,6 +18,7 @@ from prawn_discord import (
     DiscordSessionFactory,
     PrawnClient,
 )
+from prawn_discord.AskSession import AskSession
 from prawn_discord.adapters import (
     ChannelBackedSendable,
     DiscordScheduledEventCreator,
@@ -109,16 +109,15 @@ async def main() -> None:
             len(valorant_tool_map.tools),
         )
 
+        ask_session = AskSession(
+            session_factory,
+            league_tool_map,
+            valorant_tool_map,
+            lookup_riot_id_tool,
+        )
         queued_handler = DiscordQueuedEventHandler(
             ConcreteSummarizeDelegate(session_factory, channel_fetcher),
-            ConcreteAskDelegate(
-                session_factory,
-                {
-                    Ask.Request.Mode.LOL: league_tool_map,
-                    Ask.Request.Mode.VALORANT: valorant_tool_map,
-                },
-                lookup_riot_id_tool,
-            ),
+            ConcreteAskDelegate(ask_session),
             ConcreteRemindDelegate(session_factory, reminder_timer),
             ConcreteScheduleEventDelegate(session_factory),
             DiscordScheduledEventCreator(guild_id, client.bot),

@@ -26,7 +26,7 @@ def test_author_can_be_created_from_an_interaction():
 
 def test_interaction_backed_variants_expose_their_channel_id():
     interaction = make_discord_interaction()
-    request = Ask.Request("what do you think?", Ask.Request.Mode.GENERAL)
+    request = Ask.Request("what do you think?")
 
     event = DiscordEvent.ASK(Ask.Payload(interaction, request))
 
@@ -57,7 +57,7 @@ def test_payload_shapes_require_interactions_for_user_commands():
         DiscordEvent.ASK(
             Ask.Payload(
                 interaction,
-                Ask.Request("hello", Ask.Request.Mode.GENERAL),
+                Ask.Request("hello"),
             )
         ),
         DiscordEvent.SCHEDULE(

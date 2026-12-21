@@ -11,7 +11,6 @@ __all__ = (
     "Summarize",
 )
 
-from enum import Enum
 from typing import NamedTuple
 
 import discord
@@ -39,13 +38,7 @@ class Author(NamedTuple):
 
 class Ask:
     class Request(NamedTuple):
-        class Mode(str, Enum):
-            GENERAL = "General"
-            LOL = "League of Legends"
-            VALORANT = "Valorant"
-
         question: str
-        mode: Ask.Request.Mode
 
     class Payload(NamedTuple):
         interaction: discord.Interaction

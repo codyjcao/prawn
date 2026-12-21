@@ -7,7 +7,7 @@ import discord
 from discord.ext import commands
 
 from prawn_discord.DiscordEventRegistrar import DiscordEventRegistrar
-from prawn_discord.DiscordEvent import DiscordEvent
+from prawn_discord.DiscordEvent import Ask, DiscordEvent
 from tests.conftest import make_discord_interaction
 
 
@@ -33,6 +33,27 @@ async def test_registered_command_invokes_handler():
 
     event = handler.await_args.args[0]
     assert event.kind is DiscordEvent.SUMMARIZE
+
+
+async def test_registered_ask_requires_only_a_question():
+    bot = commands.Bot(command_prefix="", intents=discord.Intents.none())
+    handler = AsyncMock()
+    DiscordEventRegistrar(bot=bot, handler=handler)
+    command = bot.tree.get_command("ask")
+    assert command is not None
+    assert [(param.name, param.required) for param in command.parameters] == [
+        ("question", True)
+    ]
+    interaction = make_discord_interaction()
+
+    await command.callback(interaction, "How do I play Ahri?")
+
+    interaction.response.defer.assert_awaited_once_with()
+    handler.assert_awaited_once_with(
+        DiscordEvent.ASK(
+            Ask.Payload(interaction, Ask.Request("How do I play Ahri?"))
+        )
+    )
 
 
 async def test_registered_lfg_command_invokes_shared_handler():

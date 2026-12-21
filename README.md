@@ -9,9 +9,10 @@ running operations flow through a concurrent worker pool.
 
 ## Features
 
-- **`/ask`** — ask the bot a question. Supports mode-specific tool access
-  via MCP (League of Legends and Valorant stats, fetched from an OPGG MCP
-  server), stored Riot ID lookup, and general Q&A.
+- **`/ask`** — ask the bot a question. Prawn uses the question to select
+  relevant tools for League of Legends and Valorant stats from OP.GG or
+  stored Riot ID lookup. General questions use no specialized tools. If
+  tool selection fails, Prawn logs the failure and attempts a general answer.
 - **`/summarize`** — summarize recent channel history over an optional
   lookback window.
 - **`/schedule`** — schedule an event (voice/stage channel or free-text
@@ -95,3 +96,9 @@ uv run pytest
 
 Tests use `pytest-asyncio` (auto mode) and cover the event pipeline,
 Discord adapters, command builders, and dispatching.
+
+The `/ask` tests use scripted model responses to exercise routing and tool
+dispatch without network calls. To check routing quality with a live model,
+try a general question, a game stats question, a stored Riot ID lookup,
+and a question involving both games in a test guild. Check the
+`Selected ask capabilities` log entries and the corresponding answers.

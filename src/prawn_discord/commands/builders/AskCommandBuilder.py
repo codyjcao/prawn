@@ -23,21 +23,13 @@ class AskCommandBuilder(AbstractCommandBuilder[DiscordEvent]):
         @command_tree.command(
             name="ask", description="Ask the bot something"
         )
-        @app_commands.describe(
-            question="What to ask",
-            mode="Select a topic to enable its specialized tool",
-        )
-        @app_commands.choices(mode=[
-            app_commands.Choice(name=mode.value, value=mode.value)
-            for mode in Ask.Request.Mode
-        ])
+        @app_commands.describe(question="What to ask")
         async def ask(
             interaction: discord.Interaction,
             question: str,
-            mode: Ask.Request.Mode = Ask.Request.Mode.GENERAL,
         ) -> None:
             await interaction.response.defer()
             event = DiscordEvent.ASK(
-                Ask.Payload(interaction, Ask.Request(question, mode))
+                Ask.Payload(interaction, Ask.Request(question))
             )
             await handler(event)
