@@ -54,8 +54,6 @@ async def main() -> None:
         level=getattr(logging, os.environ.get("LOG_LEVEL", "INFO").upper()),
         root=True,
     )
-    while True:
-        pass
 
     bot_token = os.environ["DISCORD_BOT_TOKEN"]
     openai_api_key = os.environ.get("OPENAI_API_KEY")
