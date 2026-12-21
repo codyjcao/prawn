@@ -31,6 +31,11 @@ class MockContextItem:
 
     role: LanguageModel.ContextItem.Role
     content: LanguageModel.ContextItem.Content
+    citation_items: tuple[LanguageModel.Citation, ...] = ()
+
+    @property
+    def citations(self) -> tuple[LanguageModel.Citation, ...]:
+        return self.citation_items
 
 
 class StubLanguageModel:

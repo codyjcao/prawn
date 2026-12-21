@@ -6,7 +6,7 @@ __all__ = ("ConcreteAskDelegate",)
 import logging
 
 from prawn.protocols import Replyable
-from prawn_discord.AskSession import AskSession
+from prawn_discord.sessions.AskSession import AskSession
 from prawn_discord.DiscordEvent import Ask, Author
 from prawn_discord.DiscordQueuedEventHandler import DiscordQueuedEventHandler
 

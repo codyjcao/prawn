@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 import discord
 
 from prawn_discord.DiscordEvent import Author, ScheduleEvent
-from prawn_discord.DiscordSessionFactory import DiscordSessionFactory
+from prawn_discord.sessions.DiscordSessionFactory import DiscordSessionFactory
 from prawn_discord.DiscordQueuedEventHandler import DiscordQueuedEventHandler
 from prawn.protocols import Replyable, ScheduledEventCreator
 

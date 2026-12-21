@@ -12,7 +12,7 @@ from prawn_discord.adapters import (
     ChannelBackedHistoryFetchable,
     MessageableChannelFetcher,
 )
-from prawn_discord.DiscordSessionFactory import DiscordSessionFactory
+from prawn_discord.sessions.DiscordSessionFactory import DiscordSessionFactory
 from prawn_discord.DiscordEvent import Author
 from prawn_discord.DiscordQueuedEventHandler import DiscordQueuedEventHandler
 from prawn.primitives import LanguageModel
@@ -86,5 +86,5 @@ class ConcreteSummarizeDelegate(DiscordQueuedEventHandler.SummarizeDelegate):
             tool_caller=call_tool,
             tools=[history_tool],
         )
-        await reply_target.reply(response)
+        await reply_target.reply(response.text)
         logger.info("Completed summarize request channel_id=%d", channel_id)

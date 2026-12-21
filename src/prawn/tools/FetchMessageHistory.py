@@ -31,8 +31,15 @@ class FetchMessageHistoryTool(LanguageModel.Tool):
     def __init__(
         self,
         channel: HistoryFetchable[MessageProtocol[TextWithImageUrls]],
+        *,
+        before: datetime | None = None,
+        max_lookback: timedelta = MAX_LOOKBACK,
+        max_messages: int = MAX_MESSAGES,
     ):
         self.__channel = channel
+        self.__before = before
+        self.__max_lookback = max_lookback
+        self.__max_messages = max_messages
 
     @property
     def name(self) -> str:
@@ -69,12 +76,18 @@ class FetchMessageHistoryTool(LanguageModel.Tool):
         requested = timedelta(
             **{TimeUnit(args["unit"]).value: max(1, int(args["duration"]))}
         )
-        after = datetime.now(timezone.utc) - min(requested, MAX_LOOKBACK)
+        reference_time = self.__before or datetime.now(timezone.utc)
+        after = reference_time - min(
+            requested, self.__max_lookback
+        )
 
         messages = [
             message
             async for message in self.__channel.fetch_history(
-                after=after, oldest_first=True, limit=MAX_MESSAGES
+                after=after,
+                before=self.__before,
+                oldest_first=True,
+                limit=min(self.__max_messages, MAX_MESSAGES),
             )
         ]
 

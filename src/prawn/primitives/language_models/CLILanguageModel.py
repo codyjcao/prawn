@@ -26,6 +26,10 @@ class CLIContextItem(LanguageModel.ContextItem):
     def content(self) -> _Content:
         return self._content
 
+    @property
+    def citations(self) -> tuple[LanguageModel.Citation, ...]:
+        return ()
+
 
 class CLILanguageModel:
     """Language model that reads responses from stdin. Useful for testing without an API key."""

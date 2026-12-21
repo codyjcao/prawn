@@ -5,14 +5,14 @@ __all__ = ("AskSession",)
 
 import logging
 from dataclasses import dataclass
-from enum import StrEnum
 from typing import Any
+from enum import StrEnum
 
 from prawn.primitives import LanguageModel
 from prawn.tools import LookupRiotIdTool, MCPToolMap
 
-from .DiscordEvent import Author
-from .DiscordSessionFactory import DiscordSessionFactory
+from prawn_discord.DiscordEvent import Author
+from prawn_discord.sessions.DiscordSessionFactory import DiscordSessionFactory
 
 logger = logging.getLogger(__name__)
 
@@ -118,7 +118,7 @@ class AskSession:
             for tool in self.__tools[capability]
         }
         if not tools:
-            return await session.respond()
+            return (await session.respond()).text
 
         async def call_tool(
             name: str, args: dict[str, Any]
@@ -129,10 +129,10 @@ class AskSession:
                 return await self.__lookup_riot_id_tool.execute(args)
             return await self.__game_tool_callers[name](name, args)
 
-        return await session.respond(
+        return (await session.respond(
             tool_caller=call_tool,
             tools=list(tools.values()),
-        )
+        )).text
 
     async def __select_capabilities(
         self, question: str

@@ -22,7 +22,21 @@ class ToolResult(NamedTuple):
     image_urls: tuple[str, ...] = ()
 
 
+class Citation(NamedTuple):
+    url: str
+    title: str | None = None
+    excerpt: str | None = None
+
+
+class LanguageModelResponse(NamedTuple):
+    text: str
+    citations: tuple[Citation, ...] = ()
+
+
 class LanguageModel(Protocol):
+    Citation = Citation
+    Response = LanguageModelResponse
+
     @runtime_checkable
     class Tool(Protocol):
         class Argument(NamedTuple):
@@ -64,6 +78,9 @@ class LanguageModel(Protocol):
 
         @property
         def content(self) -> Content: ...
+
+        @property
+        def citations(self) -> tuple[Citation, ...]: ...
 
     Context = list[ContextItem]
 

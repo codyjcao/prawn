@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from typing import Any, Literal, Annotated, cast
+from typing import Any, Literal, Annotated, NamedTuple, cast
 from dataclasses import dataclass
 from enum import Enum
 import json
@@ -108,8 +108,7 @@ class OpenAIResponsesToolResult(BaseModel):
     )
 
 
-@dataclass(frozen=True)
-class OpenAIResponseToken(LanguageModel.ResponseToken):
+class OpenAIResponseToken(NamedTuple):
     id: str | None = None
 
 
@@ -451,6 +450,31 @@ class OpenAIContextItem(LanguageModel.ContextItem):
                 return LanguageModel.ContextItem.Content.METADATA()
             case _:
                 raise ValueError
+
+    @property
+    def citations(self) -> tuple[LanguageModel.Citation, ...]:
+        match self.__backing_item:
+            case self.BackingItem(
+                kind=self.BackingItem.TEXT_MESSAGE, payload=message
+            ) | self.BackingItem(
+                kind=self.BackingItem.STRUCTURE_MESSAGE, payload=message
+            ):
+                citations = []
+                for part in message.content:
+                    for annotation in getattr(part, "annotations", ()) or ():
+                        url = getattr(annotation, "url", None)
+                        if not url:
+                            continue
+                        citations.append(
+                            LanguageModel.Citation(
+                                url=url,
+                                title=getattr(annotation, "title", None),
+                                excerpt=getattr(annotation, "content", None),
+                            )
+                        )
+                return tuple(citations)
+            case _:
+                return ()
 
     def _dictionary_representation(self) -> dict[str, Any]:
         match self.__backing_item:

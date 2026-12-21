@@ -3,6 +3,7 @@
 
 from unittest.mock import AsyncMock, MagicMock
 
+from prawn.primitives import LanguageModel
 from prawn_discord.delegates import ConcreteSummarizeDelegate
 from prawn_discord.DiscordEvent import Author
 from prawn.tools import FetchMessageHistoryTool
@@ -11,7 +12,9 @@ from prawn.tools import FetchMessageHistoryTool
 def make_session(response: str = "summary"):
     session = MagicMock()
     session.input = AsyncMock()
-    session.respond = AsyncMock(return_value=response)
+    session.respond = AsyncMock(
+        return_value=LanguageModel.Response(text=response)
+    )
     return session
 
 

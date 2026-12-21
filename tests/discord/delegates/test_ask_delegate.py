@@ -3,7 +3,7 @@
 
 from unittest.mock import AsyncMock, MagicMock
 
-from prawn_discord.AskSession import AskSession
+from prawn_discord.sessions.AskSession import AskSession
 from prawn_discord.delegates import ConcreteAskDelegate
 from prawn_discord.DiscordEvent import Ask, Author
 
