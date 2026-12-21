@@ -111,6 +111,62 @@ async def test_gemma_skips_openrouter_web_search_event(
 
 
 @pytest.mark.asyncio
+async def test_response_message_exposes_url_citations(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    answer = ResponseOutputMessage(
+        id="message-id",
+        role="assistant",
+        status="completed",
+        type="message",
+        content=[
+            ResponseOutputText.model_construct(
+                type="output_text",
+                text="The answer.",
+                annotations=[
+                    SimpleNamespace(
+                        type="url_citation",
+                        url="https://example.com/source",
+                        title="Example source",
+                        start_index=0,
+                        end_index=0,
+                    )
+                ],
+            )
+        ],
+    )
+    responses = SimpleNamespace(
+        create=AsyncMock(return_value=SimpleNamespace(output=[answer]))
+    )
+    module = importlib.import_module(
+        "prawn.primitives.language_models.OpenAILanguageModel"
+    )
+    monkeypatch.setattr(
+        module,
+        "AsyncOpenAI",
+        lambda **_kwargs: SimpleNamespace(responses=responses),
+    )
+    model = OpenAILanguageModel(
+        LanguageModelType.GEMMA_4_26B_A4B, "openrouter-key"
+    )
+    context = [
+        model.make_context_item(
+            LanguageModel.ContextItem.Role.USER,
+            LanguageModel.ContextItem.Content.TEXT("Find the source."),
+        )
+    ]
+
+    items, _ = await model.invoke(context)
+
+    assert items[0].citations == (
+        LanguageModel.Citation(
+            url="https://example.com/source",
+            title="Example source",
+        ),
+    )
+
+
+@pytest.mark.asyncio
 async def test_openai_uses_previous_response_token(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

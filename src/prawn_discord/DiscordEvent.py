@@ -4,6 +4,7 @@
 __all__ = (
     "Author",
     "Ask",
+    "FactCheck",
     "DiscordEvent",
     "LFG",
     "Remind",
@@ -11,6 +12,7 @@ __all__ = (
     "Summarize",
 )
 
+from datetime import datetime
 from typing import NamedTuple
 
 import discord
@@ -47,6 +49,31 @@ class Ask:
         @property
         def channel_id(self) -> int:
             return _interaction_channel_id(self.interaction)
+
+        @property
+        def author(self) -> Author:
+            return Author.from_interaction(self.interaction)
+
+
+class FactCheck:
+    class Request(NamedTuple):
+        message_id: int
+        channel_id: int
+        message_url: str
+        author: Author
+        text: str
+        timestamp: datetime
+        reply_to_message_id: int | None
+        reply_to_message_url: str | None = None
+        reply_to_message_text: str | None = None
+
+    class Payload(NamedTuple):
+        interaction: discord.Interaction
+        request: FactCheck.Request
+
+        @property
+        def channel_id(self) -> int:
+            return self.request.channel_id
 
         @property
         def author(self) -> Author:
@@ -141,6 +168,7 @@ class DiscordEvent(TaggedEnum):
 
     SUMMARIZE = Summarize.Payload
     ASK = Ask.Payload
+    FACT_CHECK = FactCheck.Payload
     SCHEDULE = ScheduleEvent.Payload
     REMIND = Remind.Payload
     REMIND_DELIVER = Remind.DeliverPayload

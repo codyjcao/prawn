@@ -44,6 +44,24 @@ async def test_limit_is_always_capped_at_max_messages():
     assert kwargs["limit"] == MAX_MESSAGES
 
 
+async def test_bounded_history_is_anchored_before_selected_message():
+    channel = make_channel_with_history([])
+    selected_at = datetime(2026, 1, 2, 3, 4, tzinfo=timezone.utc)
+    tool = FetchMessageHistoryTool(
+        channel=channel,
+        before=selected_at,
+        max_lookback=timedelta(minutes=15),
+        max_messages=10,
+    )
+
+    await tool.execute({"duration": 2, "unit": "hours"})
+
+    _, kwargs = channel.fetch_history.call_args
+    assert kwargs["before"] == selected_at
+    assert kwargs["after"] == selected_at - timedelta(minutes=15)
+    assert kwargs["limit"] == 10
+
+
 async def test_output_is_chronological_and_formatted():
     messages = [
         FakeMessage(

@@ -12,6 +12,7 @@ from prawn_discord.DiscordEvent import (
     Author,
     Ask,
     DiscordEvent,
+    FactCheck,
     Remind,
     ScheduleEvent,
     Summarize,
@@ -38,6 +39,14 @@ class DiscordQueuedEventHandler:
             self,
             author: Author,
             request: Ask.Request,
+            reply_target: Replyable,
+        ) -> None: ...
+
+    class FactCheckDelegate(Protocol):
+        async def fact_check(
+            self,
+            requester: Author,
+            request: FactCheck.Request,
             reply_target: Replyable,
         ) -> None: ...
 
@@ -85,9 +94,11 @@ class DiscordQueuedEventHandler:
         ],
         replyable_factory: ReplyableFactory,
         sendable_factory: SendableFactory,
+        fact_check_delegate: FactCheckDelegate | None = None,
     ):
         self.__summarize_delegate = summarize_delegate
         self.__ask_delegate = ask_delegate
+        self.__fact_check_delegate = fact_check_delegate
         self.__remind_delegate = remind_delegate
         self.__schedule_event_delegate = schedule_event_delegate
         self.__scheduled_event_creator = scheduled_event_creator
@@ -115,6 +126,21 @@ class DiscordQueuedEventHandler:
             ):
                 assert isinstance(payload, Ask.Payload)
                 await self.__ask_delegate.ask(
+                    payload.author,
+                    payload.request,
+                    self.__replyable_factory(payload.interaction),
+                )
+
+            case DiscordEvent(
+                kind=DiscordEvent.FACT_CHECK,
+                payload=payload,
+            ):
+                assert isinstance(payload, FactCheck.Payload)
+                if self.__fact_check_delegate is None:
+                    raise NotImplementedError(
+                        "Fact check delegate is not configured"
+                    )
+                await self.__fact_check_delegate.fact_check(
                     payload.author,
                     payload.request,
                     self.__replyable_factory(payload.interaction),

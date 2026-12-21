@@ -80,7 +80,29 @@ class SequenceModel(StubLanguageModel):
 async def test_respond_no_tools_returns_text():
     session = LanguageModelSession(cast(LanguageModel, StubLanguageModel()))
     await session.input("hello")
-    assert await session.respond() == "mock response"
+    response = await session.respond()
+    assert response.text == "mock response"
+    assert response.citations == ()
+
+
+async def test_respond_returns_response_citations():
+    citation = LanguageModel.Citation(
+        url="https://example.com/source", title="Example source"
+    )
+    model = SequenceModel([
+        MockContextItem(
+            role=LanguageModel.ContextItem.Role.ASSISTANT,
+            content=LanguageModel.ContextItem.Content.TEXT("mock response"),
+            citation_items=(citation,),
+        )
+    ])
+    session = LanguageModelSession(cast(LanguageModel, model))
+    await session.input("hello")
+
+    response = await session.respond()
+
+    assert response.text == "mock response"
+    assert response.citations == (citation,)
 
 
 async def test_respond_tool_call_executes_and_logs_arguments(caplog):
@@ -104,7 +126,7 @@ async def test_respond_tool_call_executes_and_logs_arguments(caplog):
             tools=[tool],
         )
 
-    assert result == "It is sunny in NYC."
+    assert result.text == "It is sunny in NYC."
     tool_caller.assert_awaited_once_with("get_weather", {"city": "NYC"})
     assert (
         "Tool call arguments tool=get_weather args={'city': 'NYC'}"
@@ -130,7 +152,7 @@ async def test_respond_multiple_tool_calls_in_one_turn():
         tool_caller=tool_caller, tools=[tool_a, tool_b]
     )
 
-    assert result == "done"
+    assert result.text == "done"
     assert tool_caller.await_count == 2
 
 

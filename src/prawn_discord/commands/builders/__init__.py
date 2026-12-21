@@ -7,3 +7,4 @@ from .SummarizeCommandBuilder import *
 from .ScheduleCommandBuilder import *
 from .RemindCommandBuilder import *
 from .LFGCommandBuilder import *
+from .FactCheckCommandBuilder import *

@@ -4,9 +4,9 @@ import pytest
 
 from prawn.primitives import LanguageModel
 from prawn.tools import LookupRiotIdTool
-from prawn_discord.AskSession import AskSession
+from prawn_discord.sessions.AskSession import AskSession
 from prawn_discord.DiscordEvent import Author
-from prawn_discord.DiscordSessionFactory import (
+from prawn_discord.sessions.DiscordSessionFactory import (
     SYSTEM_PROMPT,
     DiscordSessionFactory,
 )

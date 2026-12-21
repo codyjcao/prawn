@@ -84,11 +84,12 @@ async def language_model_test(model_type: LanguageModelType):
 
     response = await session.respond(executor, [FakeTool()], 2)
 
-    print(response)
+    print(response.text)
 
     await session.input("Use web search to find today's date")
 
     response = await session.respond(max_iterations=2)
+    print(response.text)
 
 
 if __name__ == "__main__":

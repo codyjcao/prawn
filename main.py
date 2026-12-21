@@ -15,10 +15,13 @@ from prawn_discord import (
     DiscordEventDispatcher,
     DiscordEventRegistrar,
     DiscordQueuedEventHandler,
-    DiscordSessionFactory,
     PrawnClient,
 )
-from prawn_discord.AskSession import AskSession
+from prawn_discord.sessions import (
+    AskSession,
+    DiscordSessionFactory,
+    FactCheckSession,
+)
 from prawn_discord.adapters import (
     ChannelBackedSendable,
     DiscordScheduledEventCreator,
@@ -28,6 +31,7 @@ from prawn_discord.adapters import (
 from prawn_discord.commands.lfg import LFGService
 from prawn_discord.delegates import (
     ConcreteAskDelegate,
+    ConcreteFactCheckDelegate,
     ConcreteRemindDelegate,
     ConcreteScheduleEventDelegate,
     ConcreteSummarizeDelegate,
@@ -115,6 +119,13 @@ async def main() -> None:
             valorant_tool_map,
             lookup_riot_id_tool,
         )
+        fact_check_session = FactCheckSession(
+            session_factory,
+            league_tool_map,
+            valorant_tool_map,
+            lookup_riot_id_tool,
+            channel_fetcher,
+        )
         queued_handler = DiscordQueuedEventHandler(
             ConcreteSummarizeDelegate(session_factory, channel_fetcher),
             ConcreteAskDelegate(ask_session),
@@ -128,6 +139,9 @@ async def main() -> None:
             lambda channel_id: ChannelBackedSendable(
                 channel_id,
                 channel_fetcher,
+            ),
+            fact_check_delegate=ConcreteFactCheckDelegate(
+                fact_check_session
             ),
         )
         dispatcher = DiscordEventDispatcher(

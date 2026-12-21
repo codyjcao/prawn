@@ -86,7 +86,7 @@ class LanguageModelSession:
         tool_caller: LanguageModel.Tool.Executor | None = None,
         tools: list[LanguageModel.Tool] | None = None,
         max_iterations: int = 10,
-    ) -> str:
+    ) -> LanguageModel.Response:
         async with self.__context_lock:
             last_token = self.__last_response_token
 
@@ -96,6 +96,7 @@ class LanguageModelSession:
 
             all_new_items: LanguageModel.Context = []
             text_output: str | None = None
+            citations: dict[str, LanguageModel.Citation] = {}
 
             for _ in range(max_iterations):
                 response, last_token = await self.__language_model.invoke(
@@ -106,6 +107,8 @@ class LanguageModelSession:
 
                 tool_results: LanguageModel.Context = []
                 for item in response:
+                    for citation in item.citations:
+                        citations.setdefault(citation.url, citation)
                     match item.content:
                         case LanguageModel.ContextItem.Content(
                             kind=LanguageModel.ContextItem.Content.TOOL_CALL,
@@ -187,7 +190,10 @@ iterations"
             self.__last_response_token = last_token
             self.__input_buffer = []
 
-            return text_output
+            return LanguageModel.Response(
+                text=text_output,
+                citations=tuple(citations.values()),
+            )
 
     async def output[T](self, output_type: Type[T]) -> T:
         if (isinstance(output_type, type) 

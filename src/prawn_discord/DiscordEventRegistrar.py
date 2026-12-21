@@ -10,6 +10,7 @@ from discord.ext import commands
 
 from .commands.builders import (
     AskCommandBuilder,
+    FactCheckCommandBuilder,
     LFGCommandBuilder,
     RemindCommandBuilder,
     ScheduleCommandBuilder,
@@ -35,6 +36,7 @@ class DiscordEventRegistrar:
         command_builders = (
             SummarizeCommandBuilder,
             AskCommandBuilder,
+            FactCheckCommandBuilder,
             ScheduleCommandBuilder,
             RemindCommandBuilder,
             LFGCommandBuilder,

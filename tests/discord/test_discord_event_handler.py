@@ -8,6 +8,7 @@ from prawn_discord.DiscordEvent import (
     Author,
     Ask,
     DiscordEvent,
+    FactCheck,
     Remind,
     ScheduleEvent,
     Summarize,
@@ -21,6 +22,8 @@ def make_handler():
     summarize.summarize = AsyncMock()
     ask = MagicMock()
     ask.ask = AsyncMock()
+    fact_check = MagicMock()
+    fact_check.fact_check = AsyncMock()
     remind = MagicMock()
     remind.schedule_reminder = AsyncMock()
     remind.deliver_reminder = AsyncMock()
@@ -39,6 +42,7 @@ def make_handler():
         guild_schedulable,
         replyable_factory,
         sendable_factory,
+        fact_check_delegate=fact_check,
     )
     return (
         handler,
@@ -47,6 +51,7 @@ def make_handler():
         remind,
         schedule,
         guild_schedulable,
+        fact_check,
     )
 
 
@@ -92,8 +97,34 @@ async def test_handles_ask_with_reply_target():
     interaction.followup.send.assert_awaited_once_with("answer")
 
 
+async def test_handles_fact_check_with_reply_target():
+    handler, _, _, _, _, _, fact_check = make_handler()
+    interaction = make_discord_interaction()
+    request = FactCheck.Request(
+        123,
+        interaction.channel_id,
+        "https://discord.com/channels/1/555/123",
+        Author(333, "Alice"),
+        "The claim",
+        interaction.created_at,
+        None,
+    )
+
+    await handler.handle(
+        DiscordEvent.FACT_CHECK(FactCheck.Payload(interaction, request))
+    )
+
+    requester, dispatched_request, reply_target = (
+        fact_check.fact_check.await_args.args
+    )
+    assert requester == Author(222, "Codes")
+    assert dispatched_request == request
+    await reply_target.reply("fact check")
+    interaction.followup.send.assert_awaited_once_with("fact check")
+
+
 async def test_handles_schedule_with_acknowledgement_target():
-    handler, _, _, _, schedule, schedulable = make_handler()
+    handler, _, _, _, schedule, schedulable, _ = make_handler()
     interaction = make_discord_interaction()
     request = ScheduleEvent.Request(
         "movie night",
