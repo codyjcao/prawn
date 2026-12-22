@@ -3,9 +3,10 @@
 
 __all__ = ("Fetcher",)
 
-from typing import Protocol, Hashable
+from typing import Hashable, Protocol
 
 
 class Fetcher[Item, Identifier: Hashable](Protocol):
     """Fetcher[Item, Identifier: Hashable] to represent fetching capabilities"""
+
     async def fetch(self, id: Identifier) -> Item: ...

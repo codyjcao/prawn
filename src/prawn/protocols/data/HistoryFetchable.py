@@ -3,8 +3,8 @@
 
 __all__ = ("HistoryFetchable",)
 
-from typing import Protocol, AsyncIterator
 from datetime import datetime
+from typing import AsyncIterator, Protocol
 
 
 class HistoryFetchable[HistoricalItem](Protocol):
@@ -14,5 +14,4 @@ class HistoryFetchable[HistoricalItem](Protocol):
         after: datetime | None = None,
         before: datetime | None = None,
         oldest_first: bool | None = True,
-    ) -> AsyncIterator[HistoricalItem]:
-        ...
+    ) -> AsyncIterator[HistoricalItem]: ...

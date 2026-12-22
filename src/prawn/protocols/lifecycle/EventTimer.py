@@ -3,10 +3,9 @@
 
 __all__ = ("EventTimer",)
 
-from typing import Protocol
 from datetime import datetime
+from typing import Protocol
 
 
 class EventTimer[TEvent](Protocol):
-    async def enqueue_at(self, event_time: datetime, event: TEvent) -> None:
-        ...
+    async def enqueue_at(self, event_time: datetime, event: TEvent) -> None: ...
