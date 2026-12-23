@@ -4,7 +4,7 @@
 __all__ = ("LanguageModelSession",)
 
 import logging
-from typing import Any, Type, AsyncIterable, Awaitable, Callable, Self
+from typing import Any, Type, AsyncIterable, Awaitable, Callable, Protocol, Self
 from asyncio import Lock
 
 from pydantic import BaseModel
@@ -17,6 +17,9 @@ logger = logging.getLogger(__name__)
 
 
 class LanguageModelSession:
+    class Factory(Protocol):
+        def __call__(self) -> "LanguageModelSession": ...
+
     def __init__(
         self, 
         language_model: LanguageModel, 
